@@ -61,6 +61,9 @@ async function montarHerois(estado) {
           q[nome] = (await Promise.all(Array.from({ length: n }, (_, i) => carregarQuadro(`${base}${nome}_${i + 1}.png`)))).filter(Boolean);
         }));
         if (q.parada?.length) { h.quadros = q; h.escala = (ALTURA * POS[h.pos][2]) / q.parada[0].h; }
+        const ef = p.imagem_url.replace(/carta\.webp$/, "efeitos/");
+        const lista = await fetch(ef + "efeitos.json").then((r) => r.ok ? r.json() : []).catch(() => []);
+        h.efeitos = {}; for (const n of lista) h.efeitos[n] = ef + n + ".png";
       } catch { /* sem quadros */ }
     }
     lista.push(h);
@@ -100,15 +103,20 @@ function numero(palco, x, y, texto, cls) {
   const n = document.createElement("div"); n.className = "num " + cls; n.textContent = texto;
   n.style.left = x + "px"; n.style.bottom = y + "px"; palco.append(n); setTimeout(() => n.remove(), 1100);
 }
-function projetil(palco, de, para, y, cor, grande) {
+function projetil(palco, de, para, y, cor, grande, img) {
   return new Promise((ok) => {
-    const b = document.createElement("div"); b.className = "tiro" + (grande ? " grande" : "");
+    const b = document.createElement(img ? "img" : "div"); b.className = img ? "tiro-img" + (grande ? " grande" : "") : "tiro" + (grande ? " grande" : "");
+    if (img) b.src = img;
     b.style.setProperty("--c", cor); b.style.left = de + "px"; b.style.bottom = y + "px"; palco.append(b);
     requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transform = `translateX(${para - de}px)`; }));
     setTimeout(() => { b.remove(); ok(); }, 400);
   });
 }
-function impacto(palco, x, y, cor) {
+function impacto(palco, x, y, cor, img, grande) {
+  if (img) {
+    const e = document.createElement("img"); e.src = img; e.className = "efeito" + (grande ? " grande" : "");
+    e.style.left = x + "px"; e.style.bottom = (y - 30) + "px"; palco.append(e); setTimeout(() => e.remove(), 700); return;
+  }
   const e = document.createElement("div"); e.className = "impacto"; e.style.setProperty("--c", cor);
   e.style.left = x + "px"; e.style.bottom = y + "px"; palco.append(e); setTimeout(() => e.remove(), 450);
 }
@@ -134,7 +142,7 @@ async function atacar(h, mob, m, palco, herois) {
       const valor = Math.round(h.p.atributos.atk * 2.2);
       herois.forEach((a) => {
         a.hp = Math.min(a.hpMax, a.hp + valor); a.vida.style.width = (a.hp / a.hpMax * 100) + "%";
-        impacto(palco, xPes(a.el), POS[a.pos][1] + 40, "#7dffb0"); numero(palco, xPes(a.el) - 14, POS[a.pos][1] + ALTURA, "+" + valor, "cura");
+        impacto(palco, xPes(a.el), POS[a.pos][1] + 40, "#7dffb0", h.efeitos?.habilidade); numero(palco, xPes(a.el) - 14, POS[a.pos][1] + ALTURA, "+" + valor, "cura");
       });
     });
     parado(h); return;
@@ -144,7 +152,7 @@ async function atacar(h, mob, m, palco, herois) {
     const dano = Math.round(h.p.atributos.atk * (especial ? 1.7 : 1) * (0.9 + Math.random() * 0.2) * (crit ? h.p.atributos.crit_dano : 1));
     mob.hp = Math.max(0, mob.hp - dano); m.querySelector(".mobvida i").style.width = (mob.hp / mob.hpMax * 100) + "%";
     m.classList.remove("apanha"); void m.offsetWidth; m.classList.add("apanha"); setTimeout(() => m.classList.remove("apanha"), 260);
-    impacto(palco, alvoX + 25, 40, cor); numero(palco, alvoX, 130, (crit ? "💥 " : "") + dano, crit ? "crit" : "dano");
+    const ef = h.efeitos || {}; impacto(palco, alvoX + 25, 40, cor, especial ? (ef.habilidade || ef.impacto) : ef.impacto, especial); numero(palco, alvoX, 130, (crit ? "💥 " : "") + dano, crit ? "crit" : "dano");
     tg?.HapticFeedback?.impactOccurred?.(crit ? "medium" : "light");
   };
   if (CORPO_A_CORPO.includes(h.p.classe)) {
@@ -158,7 +166,7 @@ async function atacar(h, mob, m, palco, herois) {
   } else {
     // à distância: anima e solta um projétil que voa até o inimigo
     await tocar(h, anim, ms, () => {});
-    await projetil(palco, meuX + 30, alvoX + 20, POS[h.pos][1] + ALTURA * 0.45, cor, especial);
+    await projetil(palco, meuX + 30, alvoX + 20, POS[h.pos][1] + ALTURA * 0.45, cor, especial, h.efeitos?.projetil);
     golpe();
   }
   parado(h);

@@ -62,7 +62,9 @@ async function montarHerois(estado) {
         }));
         if (q.parada?.length) { h.quadros = q; h.escala = (ALTURA * POS[h.pos][2]) / q.parada[0].h; }
         const ef = p.imagem_url.replace(/carta\.webp$/, "efeitos/");
-        const lista = await fetch(ef + "efeitos.json").then((r) => r.ok ? r.json() : []).catch(() => []);
+        const info = await fetch(ef + "efeitos.json").then((r) => r.ok ? r.json() : []).catch(() => []);
+        const lista = Array.isArray(info) ? info : info.lista || [];
+        h.modo = Array.isArray(info) ? null : info.modo;
         h.efeitos = {}; for (const n of lista) h.efeitos[n] = ef + n + ".png";
       } catch { /* sem quadros */ }
     }
@@ -121,6 +123,14 @@ function impacto(palco, x, y, cor, img, grande) {
   e.style.left = x + "px"; e.style.bottom = y + "px"; palco.append(e); setTimeout(() => e.remove(), 450);
 }
 
+function efeitoEpico(palco, img, x, modo) {
+  return new Promise((ok) => {
+    const e = document.createElement("img"); e.src = img; e.className = "epico " + modo;
+    e.style.left = x + "px"; palco.append(e);
+    setTimeout(ok, modo === "cai" ? 520 : 420); setTimeout(() => e.remove(), 1100);
+  });
+}
+
 async function andar(herois, palco, ms) {
   palco.classList.add("andando"); const fim = Date.now() + ms; let i = 0;
   while (Date.now() < fim && rodando) {
@@ -137,7 +147,8 @@ async function atacar(h, mob, m, palco, herois) {
   const anim = "ataque", ms = especial ? VEL.habilidade : VEL.ataque;
   if (especial) { h.el.classList.add("carrega"); setTimeout(() => h.el.classList.remove("carrega"), 900); }
   const alvoX = m.offsetLeft + 30, meuX = xPes(h.el);
-  if (especial && h.p.classe === "curandeiro") {
+  const modo = h.modo || (h.p.classe === "curandeiro" ? "cura" : CORPO_A_CORPO.includes(h.p.classe) ? "surge" : "voa");
+  if (especial && modo === "cura") {
     await tocar(h, anim, ms, () => {
       const valor = Math.round(h.p.atributos.atk * 2.2);
       herois.forEach((a) => {
@@ -155,6 +166,12 @@ async function atacar(h, mob, m, palco, herois) {
     const ef = h.efeitos || {}; impacto(palco, alvoX + 25, 40, cor, especial ? (ef.habilidade || ef.impacto) : ef.impacto, especial); numero(palco, alvoX, 130, (crit ? "💥 " : "") + dano, crit ? "crit" : "dano");
     tg?.HapticFeedback?.impactOccurred?.(crit ? "medium" : "light");
   };
+  if (especial && h.efeitos?.habilidade && (modo === "cai" || modo === "surge")) {
+    // habilidade épica: cai do céu ou surge em cima do inimigo
+    h.el.classList.add("carrega"); await tocar(h, "ataque", ms);
+    await efeitoEpico(palco, h.efeitos.habilidade, alvoX + 25, modo);
+    golpe(); parado(h); return;
+  }
   if (CORPO_A_CORPO.includes(h.p.classe)) {
     // corre até o inimigo, bate e volta
     const dist = Math.max(0, alvoX - meuX - 50);
@@ -166,7 +183,7 @@ async function atacar(h, mob, m, palco, herois) {
   } else {
     // à distância: anima e solta um projétil que voa até o inimigo
     await tocar(h, anim, ms, () => {});
-    await projetil(palco, meuX + 30, alvoX + 20, POS[h.pos][1] + ALTURA * 0.45, cor, especial, h.efeitos?.projetil);
+    await projetil(palco, meuX + 30, alvoX + 20, POS[h.pos][1] + ALTURA * 0.45, cor, especial, especial ? (h.efeitos?.habilidade || h.efeitos?.projetil) : h.efeitos?.projetil);
     golpe();
   }
   parado(h);

@@ -1,4 +1,4 @@
-import { abrirBatalha } from "./batalha.js?v=14";
+import { abrirBatalha } from "./batalha.js?v=15";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;

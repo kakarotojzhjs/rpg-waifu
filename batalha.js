@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-const ALTURA = 70;                                   // altura da personagem parada (px)
+const ALTURA = 128;                                   // altura da personagem parada (px)
 // posição dos PÉS de cada posição da formação (x em % do palco, y em px do chão) e escala de profundidade
 const POS = { 1: [0.42, 14, 1], 2: [0.34, 70, 0.88], 3: [0.25, 40, 0.94], 4: [0.12, 14, 1], 5: [0.06, 70, 0.88] };
 const CORPO_A_CORPO = ["guerreiro", "assassino", "guardiao"];
@@ -202,8 +202,8 @@ let modoFarm = false, derrotasSeguidas = 0, vitoriasFarm = 0;
 
 function desenharMob(palco, m, i, total) {
   const el = document.createElement("div"); el.className = "mob entra" + (m.chefe ? " chefe" : "");
-  el.style.right = `${2 + i * 15}%`; el.style.bottom = `${10 + (i % 2) * 52}px`; el.style.zIndex = 60 - i;
-  const esc = (m.chefe ? 90 : 52) / 150;
+  el.style.right = `${2 + i * 20}%`; el.style.bottom = `${10 + (i % 2) * 52}px`; el.style.zIndex = 60 - i;
+  const esc = (m.chefe ? 150 : 88) / 150;
   el.innerHTML = `<div class="vida mobvida"><i></i></div><img class="spr" alt=""><small>${m.nome}</small>`;
   const img = el.querySelector("img"); img.onload = () => { img.style.height = img.naturalHeight * esc + "px"; };
   for (let n = 2; n <= m.quadros; n++) new Image().src = quadroMob(m, n);   // pré-carrega

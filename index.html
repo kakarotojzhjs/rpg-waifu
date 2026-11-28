@@ -166,12 +166,13 @@
   .btl-placar{display:flex;gap:10px;padding:0 14px 10px}
   .btl-placar div{flex:1;background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:8px;text-align:center;font-size:12px;color:var(--sub)}
   .btl-placar b{display:block;font-size:20px;color:var(--txt)}
+  .camada{position:absolute;left:0;right:0;top:0;bottom:110px}   /* lutadores ficam acima da borda */
   .palcoCx{height:360px;overflow:hidden;margin:0 0 8px;position:relative}
   /* câmera afastada: o palco inteiro (cenário + lutadores) é desenhado maior e reduzido */
   .palco{position:relative;width:150%;height:540px;transform:scale(.6667);transform-origin:0 0;overflow:hidden;
-    background:linear-gradient(#1d1446 0%,#3b2a74 45%,#6a4a9e 62%,transparent 62%),
+    background:linear-gradient(#1d1446 0%,#3b2a74 45%,#6a4a9e 52%,transparent 52%),
       repeating-linear-gradient(90deg,#2c5a3a 0 60px,#336a43 60px 120px);background-size:100% 100%,240px 100%;border-block:1px solid var(--borda)}
-  .palco::before{content:"";position:absolute;inset:0 0 38% 0;background:radial-gradient(circle at 80% 30%,rgba(255,240,200,.35) 0 22px,transparent 24px),
+  .palco::before{content:"";position:absolute;inset:0 0 48% 0;background:radial-gradient(circle at 80% 30%,rgba(255,240,200,.35) 0 22px,transparent 24px),
     repeating-linear-gradient(90deg,transparent 0 90px,rgba(20,14,50,.55) 90px 130px);background-size:100% 100%,260px 100%}
   .palco.andando{animation:rolar .9s linear infinite}
   .palco.andando::before{animation:rolar2 2.4s linear infinite}
@@ -482,11 +483,11 @@
   <div class="btl-topo"><span>⚔️ Batalha automática</span><button id="btlFechar">✕ Sair</button></div>
   <div class="btl-fase" id="btlFase">Mapa 1 · Fase 1</div>
   <div class="btl-placar"><div>Monstros derrotados<b id="btlAbates">0</b></div><div>Moedas ganhas<b id="btlMoedas">0</b></div></div>
-  <div class="palcoCx"><div class="palco" id="palco"></div></div>
+  <div class="palcoCx"><div class="palco"><div class="camada" id="palco"></div></div></div>
   <div class="btl-info" id="btlInfo"></div>
   <button class="botao" id="btlColeta" style="margin:8px 14px;width:calc(100% - 28px)" disabled>🎁 Farm offline…</button>
   <div class="btl-nota">Batalha de verdade: a equipe em uso avança sozinha. A cada 15 fases vem um chefe. Fechou o jogo? O time continua farmando por até 12h.</div>
 </div>
-<script type="module" src="rpg.js?v=15"></script>
+<script type="module" src="rpg.js?v=16"></script>
 </body>
 </html>

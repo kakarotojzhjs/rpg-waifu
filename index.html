@@ -54,6 +54,77 @@
   .esconder{display:none!important}
   .botao{margin-top:12px;width:100%;padding:12px;border:0;border-radius:14px;font-weight:800;font-size:15px;color:#fff;
          background:linear-gradient(135deg,var(--roxo),var(--rosa));cursor:pointer}
+  /* ---------- Navegação ---------- */
+  body{padding-bottom:calc(86px + var(--safe-bot))}
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;gap:6px;padding:8px 10px calc(8px + var(--safe-bot));
+       background:rgba(15,12,29,.92);backdrop-filter:blur(10px);border-top:1px solid var(--borda)}
+  .nav button{flex:1;max-width:170px;border:0;border-radius:14px;padding:9px 4px;background:transparent;color:var(--sub);font-weight:800;font-size:12px;
+       display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+  .nav button span{font-size:20px}
+  .nav button.on{color:#fff;background:linear-gradient(135deg,rgba(155,107,255,.35),rgba(255,95,162,.25))}
+  .aba{display:flex;flex-direction:column;gap:14px;animation:entra .25s ease}
+  @keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  /* ---------- Cartas ---------- */
+  .filtros{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+  .filtros select{flex:1;min-width:0;background:var(--card);color:var(--txt);border:1px solid var(--borda);border-radius:12px;padding:9px;font-weight:700}
+  .cartas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .carta{position:relative;border-radius:16px;overflow:hidden;background:var(--card);border:2px solid var(--rc,#666);cursor:pointer;
+         box-shadow:0 0 18px -6px var(--rc,#666);transition:transform .15s}
+  .carta:active{transform:scale(.97)}
+  .arte{aspect-ratio:3/4;display:grid;place-items:center;position:relative;background:radial-gradient(circle at 50% 35%,var(--ec,#555) 0%,#1a1530 75%)}
+  .arte img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .arte .ini{font-size:54px;font-weight:900;color:rgba(255,255,255,.9);text-shadow:0 4px 18px rgba(0,0,0,.5)}
+  .arte .emo{position:absolute;top:8px;left:8px;font-size:18px;background:rgba(0,0,0,.4);border-radius:10px;padding:2px 6px}
+  .arte .breve{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:10px;color:rgba(255,255,255,.65)}
+  .carta.divino .arte,.carta.mitico .arte{animation:brilho 3s ease-in-out infinite}
+  @keyframes brilho{50%{filter:brightness(1.25) saturate(1.2)}}
+  .info{padding:8px 10px}
+  .info b{display:block;font-size:14px}
+  .info small{color:var(--sub);font-size:11px}
+  .selo{position:absolute;top:8px;right:8px;font-size:10px;font-weight:900;padding:3px 7px;border-radius:99px;background:var(--rc);color:#120e22}
+  /* ---------- Folha de detalhes ---------- */
+  .fundo{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:flex-end;justify-content:center}
+  .folha{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--bg2);border:1px solid var(--borda);border-radius:22px 22px 0 0;
+         padding:16px 16px calc(18px + var(--safe-bot));animation:sobe .25s ease}
+  @keyframes sobe{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .tabela{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+  .tabela div{background:rgba(255,255,255,.04);border:1px solid var(--borda);border-radius:12px;padding:8px;text-align:center}
+  .tabela small{display:block;color:var(--sub);font-size:11px}
+  .hab{border:1px solid var(--borda);border-radius:14px;padding:10px;margin-top:8px;background:rgba(255,255,255,.03)}
+  .hab.bloq{opacity:.55}
+  .hab.sup{border-color:#ffb020;background:linear-gradient(135deg,rgba(255,176,32,.12),rgba(255,95,162,.08))}
+  .hab b{font-size:14px}.hab p{color:var(--sub);font-size:13px;margin-top:4px}
+  /* ---------- Equipe ---------- */
+  .slots{display:flex;gap:8px}
+  .slots button{flex:1;padding:9px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:var(--sub);font-weight:800}
+  .slots button.on{color:#fff;border-color:var(--rosa)}
+  .campo{display:grid;gap:10px}
+  .linha-campo{display:flex;gap:10px;justify-content:center}
+  .linha-campo .rot{width:100%;text-align:center;font-size:11px;color:var(--sub);font-weight:800;letter-spacing:.08em}
+  .pos{width:31%;max-width:150px;aspect-ratio:3/4;border-radius:16px;border:2px dashed var(--borda);display:grid;place-items:center;color:var(--sub);
+       font-size:12px;cursor:pointer;position:relative;overflow:hidden;background:rgba(255,255,255,.02)}
+  .pos.cheia{border-style:solid;border-color:var(--rc)}
+  .pos .num{position:absolute;top:5px;left:7px;font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 3px #000;z-index:2}
+  .pos .nome-pos{position:absolute;bottom:0;left:0;right:0;padding:4px;font-size:11px;font-weight:800;color:#fff;text-align:center;background:rgba(0,0,0,.55);z-index:2}
+  .pos .arte{position:absolute;inset:0;aspect-ratio:auto}.pos .arte .ini{font-size:34px}.pos .arte .breve,.pos .arte .emo{display:none}
+  .pos .certo{position:absolute;top:5px;right:6px;font-size:11px;z-index:2}
+  .poder{display:flex;justify-content:space-between;align-items:center}
+  .poder .val{font-size:26px;font-weight:900;color:var(--ouro)}
+  .bonus{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .bonus span{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:rgba(61,220,132,.12);border:1px solid rgba(61,220,132,.35)}
+  .acoes{display:flex;gap:8px}
+  .acoes .botao{margin-top:0}
+  .botao.sec{background:var(--card);border:1px solid var(--borda)}
+  .botao:disabled{opacity:.5}
+  .aviso{font-size:12px;color:var(--ouro);text-align:center}
+  .lista-esc{display:grid;gap:8px;margin-top:10px}
+  .esc{display:flex;gap:10px;align-items:center;padding:8px;border-radius:14px;border:1px solid var(--borda);background:var(--card);cursor:pointer}
+  .esc .mini{width:44px;height:58px;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:20px;flex:none;
+       background:radial-gradient(circle,var(--ec) 0%,#1a1530 80%);border:2px solid var(--rc);overflow:hidden;position:relative}
+  .esc .mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .esc small{color:var(--sub);display:block;font-size:11px}
+  .toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-bot));transform:translateX(-50%);z-index:40;background:#2a2050;border:1px solid var(--borda);
+       padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
@@ -65,7 +136,8 @@
     <button class="botao" id="tentar">Tentar de novo</button>
   </div>
 
-  <div id="app" class="esconder" style="display:flex;flex-direction:column;gap:14px">
+  <div id="app" class="esconder">
+   <div id="abaPerfil" class="aba">
     <section class="card">
       <div class="topo">
         <div class="avatar" id="avatar">?</div>
@@ -89,8 +161,43 @@
       <h2>📜 Últimas movimentações <span class="ao-vivo" id="aoVivo"><i></i>ao vivo</span></h2>
       <div id="extrato"><div class="vazio">Carregando…</div></div>
     </section>
+   </div>
+
+   <div id="abaPersonagens" class="aba esconder">
+    <section class="card">
+      <h2>🎴 Meus personagens <span class="ao-vivo" id="qtdPers"></span></h2>
+      <div class="filtros">
+        <select id="fRar"><option value="">Todas raridades</option></select>
+        <select id="fEl"><option value="">Todos elementos</option></select>
+        <select id="fCl"><option value="">Todas classes</option></select>
+      </div>
+    </section>
+    <div class="cartas" id="cartas"></div>
+   </div>
+
+   <div id="abaEquipe" class="aba esconder">
+    <section class="card">
+      <div class="slots" id="slots"></div>
+      <div class="poder" style="margin-top:12px"><div><div class="rot" style="font-size:12px;color:var(--sub)">⚡ Poder da equipe</div>
+        <div class="val" id="poderEquipe">0</div></div><div class="tag" id="tagAtiva"></div></div>
+      <div class="bonus" id="bonusEquipe"></div>
+    </section>
+    <section class="card campo" id="campo"></section>
+    <div class="aviso esconder" id="naoSalvo">Alterações não salvas</div>
+    <div class="acoes">
+      <button class="botao sec" id="btAtivar">⭐ Usar esta equipe</button>
+      <button class="botao" id="btSalvar">💾 Salvar</button>
+    </div>
+   </div>
   </div>
 </div>
+
+<nav class="nav esconder" id="nav">
+  <button data-aba="abaPerfil" class="on"><span>👤</span>Perfil</button>
+  <button data-aba="abaPersonagens"><span>🎴</span>Personagens</button>
+  <button data-aba="abaEquipe"><span>⚔️</span>Equipe</button>
+</nav>
+<div id="modal"></div>
 
 <script type="module">
   import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -106,11 +213,11 @@
 
   let canal = null, ultimoSaldo = null, sub = null;
 
-  async function chamar(acao) {
+  async function chamar(acao, extra = {}) {
     const r = await fetch(API, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: PUBLIC_KEY },
-      body: JSON.stringify({ acao, initData: tg.initData }),
+      body: JSON.stringify({ ...extra, acao, initData: tg.initData }),
     });
     const j = await r.json().catch(() => ({ ok: false, erro: "rede" }));
     if (!j.ok) throw new Error(j.erro || "erro");
@@ -178,7 +285,7 @@
     sub = sb.channel("sinal-" + canal)
       .on("postgres_changes", { event: "*", schema: "public", table: "rt_sinal", filter: `canal=eq.${canal}` }, () => {
         clearTimeout(espera);
-        espera = setTimeout(() => carregar().catch(() => {}), 400); // agrupa várias mudanças seguidas
+        espera = setTimeout(() => { carregar().catch(() => {}); window.rpgAtualizar?.(); }, 400); // agrupa mudanças seguidas
       })
       .subscribe((status) => $("aoVivo").classList.toggle("on", status === "SUBSCRIBED"));
   }
@@ -190,6 +297,7 @@
       const p = await carregar();
       canal = p.canal;
       mostrar("app");
+      $("nav").classList.remove("esconder");
       ouvirMudancas();
     } catch (e) {
       const m = String(e.message);
@@ -204,8 +312,10 @@
     tg.setHeaderColor?.("#0f0c1d"); tg.setBackgroundColor?.("#0f0c1d");
     document.addEventListener("visibilitychange", () => { if (!document.hidden && canal) carregar().catch(() => {}); });
   }
+  window.chamarApi = chamar;
   $("tentar").onclick = iniciar;
   iniciar();
 </script>
+<script type="module" src="rpg.js"></script>
 </body>
 </html>

@@ -13,7 +13,11 @@ const ERROS = {
   saldo_insuficiente: "NekoCoins insuficientes.", nivel_max: "Item já está no nível máximo.", item_invalido: "Item inválido.",
   personagem_invalido: "Personagem inválida.", nada_vendido: "Nada para vender (itens equipados ou 🔒 não são vendidos).",
   fragmentos_insuficientes: "Fragmentos insuficientes.", estrela_max: "Já está com estrelas no máximo.", limite_diario: "Limite de hoje atingido.",
-  fora_da_loja: "Essa oferta mudou. Atualize a loja.", esgotado: "Pacote esgotado hoje. Volta amanhã!", pacote_invalido: "Pacote inválido.", inventario_cheio: "Inventário cheio. Venda alguns itens.", qtd_invalida: "Quantidade inválida.",
+  fora_da_loja: "Essa oferta mudou. Atualize a loja.", preco_invalido: "Preço inválido.", ja_anunciado: "Ela já está à venda.",
+  personagem_bloqueado: "Personagem bloqueada não pode ser vendida.", ultima_personagem: "Você não pode vender sua última personagem.",
+  muitos_anuncios: "Você já tem 10 anúncios ativos.", anuncio_invalido: "Esse anúncio não está mais disponível.", proprio_anuncio: "Esse anúncio é seu.",
+  ja_tem_personagem: "Você já tem essa personagem.", personagem_anunciada: "Ela está à venda no mercado.", limite_pvp: "Você já fez as 10 lutas de hoje. Volta amanhã!",
+  sem_oponente: "Nenhum oponente disponível agora. Tente mais tarde.", espere: "Calma! Espere uns segundos.", sem_equipe: "Monte uma equipe antes (aba Equipe).", esgotado: "Pacote esgotado hoje. Volta amanhã!", pacote_invalido: "Pacote inválido.", inventario_cheio: "Inventário cheio. Venda alguns itens.", qtd_invalida: "Quantidade inválida.",
 };
 const SLOTS = { arma: { ic: "🗡️", nome: "Arma" }, armadura: { ic: "🛡️", nome: "Armadura" }, acessorio: { ic: "💍", nome: "Acessório" } };
 const estrelas = (n, max = 5) => "★".repeat(n) + "☆".repeat(Math.max(0, max - n));
@@ -69,7 +73,7 @@ function renderCartas() {
     const r = rar(p.raridade);
     return `<div class="carta ${esc(p.raridade)}" style="--rc:${r.cor}" data-id="${p.id}">${arte(p)}
       <span class="selo">${esc(r.nome)}</span>
-      <div class="info"><b>${esc(p.nome)}</b><small>Nv ${p.nivel} · ⚡ ${fmt(p.poder)}${p.bloqueado ? " · 🔒" : ""}</small>${p.estrelas ? `<small class="estrelas">${"★".repeat(p.estrelas)}</small>` : ""}</div></div>`;
+      ${p.anunciado ? `<span class="tag-venda">💰 À VENDA</span>` : ""}<div class="info"><b>${esc(p.nome)}</b><small>Nv ${p.nivel} · ⚡ ${fmt(p.poder)}${p.bloqueado ? " · 🔒" : ""}</small>${p.estrelas ? `<small class="estrelas">${"★".repeat(p.estrelas)}</small>` : ""}</div></div>`;
   }).join("");
   box.querySelectorAll(".carta").forEach((el) => el.onclick = () => detalhe(pers.find((p) => p.id == el.dataset.id)));
 }
@@ -114,8 +118,11 @@ function detalhe(p) {
     </div>
     <h2>Habilidades</h2>
     ${hab(p.habilidade, d.habilidade)}${hab(p.passiva, d.passiva)}${hab(p.suprema, d.suprema, "sup")}
-    <button class="botao sec" style="margin-top:14px" id="fecharFolha">Fechar</button>`);
+    ${p.anunciado ? `<div class="aviso" style="margin-top:14px">💰 Ela está à venda no 🛒 Mercado (aba Loja). Para tirar, cancele o anúncio lá.</div>`
+      : `<button class="botao sec" style="margin-top:14px" id="btVenderPers">💰 Vender no mercado</button>`}
+    <button class="botao sec" style="margin-top:8px" id="fecharFolha">Fechar</button>`);
   $("fecharFolha").onclick = fechar;
+  if ($("btVenderPers")) $("btVenderPers").onclick = () => venderPersonagem(p);
   $("modal").querySelectorAll(".eslot").forEach((el) => el.onclick = () => escolherEquip(p, el.dataset.slot));
   if ($("btEstrela")) $("btEstrela").onclick = async () => {
     $("btEstrela").disabled = true;
@@ -210,7 +217,7 @@ function nomeAtr(k) { return { hp: "VIDA", atk: "ATQ", def: "DEF", vel: "VEL", c
 
 function escolher(pos) {
   const ocupado = Object.fromEntries(Object.entries(rascunho.posicoes).map(([k, v]) => [String(v), k]));
-  const lista = [...pers].sort((a, b) => b.poder - a.poder);
+  const lista = pers.filter((p) => !p.anunciado).sort((a, b) => b.poder - a.poder);
   const ideal = POS_LINHA[pos];
   const f = folha(`<h2>Posição ${pos} · ${NOME_LINHA[ideal]}</h2>
     <p style="color:var(--sub);font-size:13px">✅ = classe ideal para essa linha (+5% nos atributos)</p>
@@ -265,13 +272,14 @@ async function abrirAba(id) {
   if (abaAtual === "abaEquipe" && id !== "abaEquipe" && sujo && !confirm("Sair sem salvar a equipe?")) return;
   abaAtual = id;
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.aba === id));
-  for (const a of ["abaPerfil", "abaPersonagens", "abaEquipe", "abaAlbum", "abaItens", "abaLoja"]) $(a).classList.toggle("esconder", a !== id);
+  for (const a of ["abaPerfil", "abaPersonagens", "abaEquipe", "abaAlbum", "abaItens", "abaArena", "abaLoja"]) $(a).classList.toggle("esconder", a !== id);
   window.scrollTo({ top: 0 });
   try {
     if (id === "abaPersonagens") await carregarPersonagens();
     if (id === "abaEquipe") await carregarFormacoes();
     if (id === "abaItens") await carregarItens();
     if (id === "abaAlbum") await carregarAlbum();
+    if (id === "abaArena") await carregarArena();
     if (id === "abaLoja") await carregarLoja();
   } catch { toast("Não foi possível carregar. Verifique sua internet."); }
 }
@@ -365,8 +373,8 @@ function fichaItem(e) {
 // ---------- 🏪 Loja (Fase 5) ----------
 async function carregarLoja() {
   await garantirDados();
-  const [l, al] = await Promise.all([api("loja"), api("album")]);
-  renderPacotes(al.pacotes);
+  const [l, al, mc] = await Promise.all([api("loja"), api("album"), api("mercado")]);
+  renderPacotes(al.pacotes); mercado = mc; renderMercado();
   $("lojaDia").textContent = "muda todo dia";
   $("lojaBaus").innerHTML = Object.entries(l.baus).map(([k, b]) => `<div class="oferta"><div class="ic" style="font-size:30px">🎁</div>
     <div style="flex:1"><b>${esc(b.nome)}</b><small style="display:block;color:var(--sub)">1 equipamento aleatório · mínimo ${esc(rar(dados.raridades.find((r) => r.ordem === b.min)?.chave).nome)}</small></div>
@@ -465,3 +473,96 @@ async function comprarPacote(b) {
   } catch (e) { toast(erroMsg(e)); }
   await carregarLoja();
 }
+
+// ---------- 🛒 Mercado de personagens (Fase 7) ----------
+let mercado = null;
+function renderMercado() {
+  const f = $("mercFiltro").value;
+  $("mercFiltro").onchange = renderMercado;
+  const lista = mercado.anuncios.filter((a) => (f === "meus" ? a.meu : true));
+  $("mercLista").innerHTML = lista.length ? lista.map((a) => {
+    const r = rar(a.raridade), h = Math.max(0, Math.round((new Date(a.expira_em) - Date.now()) / 36e5 * 10) / 10);
+    const img = a.imagem_url ? `<img src="${esc(a.imagem_url.replace(/carta\.webp$/, "icone.webp"))}" alt="">` : esc((a.nome || "?")[0]);
+    const botao = a.meu ? `<button class="botao sec" data-cancelar="${a.id}">Cancelar</button>`
+      : a.ja_tenho ? `<button class="botao" disabled>Já tenho</button>` : `<button class="botao" data-comprar="${a.id}">🪙 ${fmt(a.preco)}</button>`;
+    return `<div class="oferta" style="border-left:4px solid ${r.cor}"><div class="esc" style="padding:0;border:0;background:none;cursor:default"><div class="mini" style="--ec:#333;--rc:${r.cor}">${img}</div></div>
+      <div style="flex:1"><b>${esc(a.nome)}</b> <span class="estrelas">${"★".repeat(a.estrelas || 0)}</span>
+      <small style="display:block;color:var(--sub)">${esc(r.nome)} · Nv ${a.nivel} · ${a.com_itens ? `🎒 com ${a.qtd_itens} item(ns)` : "sem itens"}</small>
+      <small style="display:block;color:var(--sub)">👤 ${esc(a.vendedor_nome)} · ⏳ ${h}h${a.meu ? ` · 🪙 ${fmt(a.preco)}` : ""}</small></div>${botao}</div>`;
+  }).join("") : `<div class="vazio">${f === "meus" ? "Você não tem anúncios. Venda pela ficha da personagem." : "Nenhuma personagem à venda agora."}</div>`;
+  document.querySelectorAll("#mercLista [data-comprar]").forEach((b) => b.onclick = () => comprarAnuncio(Number(b.dataset.comprar)));
+  document.querySelectorAll("#mercLista [data-cancelar]").forEach((b) => b.onclick = () => cancelarAnuncio(Number(b.dataset.cancelar)));
+  const ST = { vendido: "✅ vendida", expirado: "⏳ voltou (não vendeu)", cancelado: "✖ cancelado" };
+  $("mercHist").innerHTML = mercado.historico.length ? mercado.historico.map((h) =>
+    `<div class="item" style="cursor:default"><div class="ic">${h.vendi ? "📤" : "📥"}</div><div style="flex:1"><b>${esc(h.nome)}</b>
+      <small>${h.vendi ? (ST[h.status] || h.status) : "✅ comprada"} · 🪙 ${fmt(h.preco)}</small></div></div>`).join("") : `<div class="vazio">Nada ainda.</div>`;
+}
+
+async function comprarAnuncio(id) {
+  const a = mercado.anuncios.find((x) => x.id === id);
+  if (!a || !confirm(`Comprar ${a.nome} por 🪙 ${fmt(a.preco)}${a.com_itens ? " (com itens)" : ""}?`)) return;
+  try { await api("mercado_comprar", { anuncio: id }); toast(`🎉 ${a.nome} agora é sua!`); tg?.HapticFeedback?.notificationOccurred("success"); }
+  catch (e) { toast(erroMsg(e)); }
+  await carregarLoja();
+}
+
+async function cancelarAnuncio(id) {
+  if (!confirm("Cancelar o anúncio? A taxa de 10% não volta.")) return;
+  try { await api("mercado_cancelar", { anuncio: id }); toast("Anúncio cancelado. A personagem voltou para você."); }
+  catch (e) { toast(erroMsg(e)); }
+  await carregarLoja();
+}
+
+function venderPersonagem(p) {
+  const temItens = (p.equips || []).length > 0;
+  const f = folha(`<h2>💰 Vender ${esc(p.nome)}</h2>
+    <p style="color:var(--sub);font-size:13px">O anúncio fica 12h no 🛒 Mercado. A taxa de 10% é paga agora e <b>não volta</b>, mesmo se ninguém comprar.
+    Se não vender, ela volta para você. Enquanto estiver à venda, sai da sua equipe.</p>
+    <label style="display:block;margin:10px 0 4px;font-weight:800">Preço (NekoCoins)</label>
+    <input id="vPreco" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex.: 1000" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:inherit;font-size:16px">
+    <label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input id="vItens" type="checkbox" ${temItens ? "" : "disabled"}>
+      Vender com os itens equipados ${temItens ? `(${p.equips.map((e) => esc(e.nome) + " +" + e.nivel).join(", ")})` : "(ela não tem itens)"}</label>
+    <div class="aviso" id="vTaxa">Taxa: 🪙 0</div>
+    <button class="botao" id="vOk" style="margin-top:10px">Anunciar</button>
+    <button class="botao sec" id="vVolta" style="margin-top:8px">Voltar</button>`);
+  const taxa = () => { const v = Math.floor(Number($("vPreco").value) || 0); return v > 0 ? Math.max(1, Math.ceil(v * 0.1)) : 0; };
+  $("vPreco").oninput = () => ($("vTaxa").textContent = `Taxa (10%): 🪙 ${fmt(taxa())} — você recebe 🪙 ${fmt(Math.floor(Number($("vPreco").value) || 0))} se vender`);
+  $("vVolta").onclick = () => detalhe(p);
+  $("vOk").onclick = async () => {
+    const preco = Math.floor(Number($("vPreco").value) || 0);
+    if (preco < 1) return toast("Digite um preço.");
+    if (!confirm(`Anunciar ${p.nome} por 🪙 ${fmt(preco)}? Taxa de 🪙 ${fmt(taxa())} (não volta).`)) return;
+    $("vOk").disabled = true;
+    try { await api("mercado_anunciar", { personagem: p.id, preco, com_itens: $("vItens").checked }); toast("💰 Anunciada no mercado!"); await reabrirFicha(p.id); }
+    catch (e) { toast(erroMsg(e)); $("vOk").disabled = false; }
+  };
+}
+
+// ---------- 🏆 Arena PvP (Fase 7) ----------
+async function carregarArena() {
+  await garantirDados();
+  const s = await api("pvp_estado");
+  $("pvpPontos").textContent = fmt(s.pontos); $("pvpPos").textContent = (s.vitorias + s.derrotas) ? `#${s.posicao}` : "-";
+  $("pvpVD").textContent = `${s.vitorias} / ${s.derrotas}`; $("pvpLutas").textContent = `${s.lutas_hoje}/${s.limite} hoje`;
+  $("btPvp").disabled = s.lutas_hoje >= s.limite;
+  $("pvpRanking").innerHTML = s.ranking.length ? s.ranking.map((x) => `<div class="rank ${x.eu ? "eu" : ""}">
+    <div class="pos">${x.pos <= 3 ? ["🥇", "🥈", "🥉"][x.pos - 1] : x.pos}</div><div style="flex:1"><b>${esc(x.nome)}</b><small style="display:block;color:var(--sub)">${x.vitorias}V / ${x.derrotas}D</small></div>
+    <b>${fmt(x.pontos)}</b></div>`).join("") : `<div class="vazio">Ninguém lutou ainda. Seja o primeiro!</div>`;
+}
+
+const miniTime = (t) => t.map((x) => { const r = rar(x.raridade);
+  const img = x.imagem_url ? `<img src="${esc(x.imagem_url.replace(/carta\.webp$/, "icone.webp"))}" alt="">` : esc(x.nome[0]);
+  return `<div class="esc" style="padding:0;border:0;background:none;cursor:default" title="${esc(x.nome)}"><div class="mini" style="--ec:#333;--rc:${r.cor}">${img}</div></div>`; }).join("");
+
+$("btPvp").onclick = async () => {
+  $("btPvp").disabled = true; $("pvpResultado").innerHTML = `<p style="text-align:center;color:var(--sub)">🔎 Procurando oponente...</p>`;
+  try {
+    const r = await api("pvp_batalha"), g = r.resultado;
+    tg?.HapticFeedback?.notificationOccurred(g.venceu ? "success" : "error");
+    $("pvpResultado").innerHTML = `<div class="vs"><div class="lado">${miniTime(r.meu_time)}</div><div class="x">VS</div><div class="lado">${miniTime(r.time_oponente)}</div></div>
+      <div class="aviso" style="text-align:center;font-size:16px"><b>${g.venceu ? "🏆 VITÓRIA!" : "💀 Derrota"}</b> contra <b>${esc(r.oponente.nome)}</b> (${fmt(r.oponente.pontos)} pts)<br>
+      ${g.delta >= 0 ? "+" : ""}${g.delta} pontos${g.moedas ? ` · +🪙 ${g.moedas}` : ""}</div>
+      <p style="color:var(--sub);font-size:13px;text-align:center">⚔️ Dano causado: ${fmt(r.resumo.dano_meu)} · 🩸 Dano recebido: ${fmt(r.resumo.dano_deles)} · 💥 Críticos: ${r.resumo.criticos}</p>`;
+  } catch (e) { $("pvpResultado").innerHTML = ""; toast(erroMsg(e)); }
+  await carregarArena();
+};

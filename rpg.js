@@ -17,7 +17,10 @@ const ERROS = {
   personagem_bloqueado: "Personagem bloqueada não pode ser vendida.", ultima_personagem: "Você não pode vender sua última personagem.",
   muitos_anuncios: "Você já tem 10 anúncios ativos.", anuncio_invalido: "Esse anúncio não está mais disponível.", proprio_anuncio: "Esse anúncio é seu.",
   ja_tem_personagem: "Você já tem essa personagem.", personagem_anunciada: "Ela está à venda no mercado.", limite_pvp: "Você já fez as 10 lutas de hoje. Volta amanhã!",
-  sem_oponente: "Nenhum oponente disponível agora. Tente mais tarde.", espere: "Calma! Espere uns segundos.", sem_equipe: "Monte uma equipe antes (aba Equipe).", esgotado: "Pacote esgotado hoje. Volta amanhã!", pacote_invalido: "Pacote inválido.", inventario_cheio: "Inventário cheio. Venda alguns itens.", qtd_invalida: "Quantidade inválida.",
+  sem_oponente: "Nenhum oponente disponível agora. Tente mais tarde.", sem_permissao: "Só admins podem fazer isso.",
+  valor_invalido: "Valor inválido.", jogador_nao_encontrado: "Jogador não encontrado.", nao_pode_si_mesmo: "Você não pode banir a si mesmo.",
+  alvo_admin: "Não dá para banir outro admin.", config_invalida: "Regras inválidas: mantenha os mesmos campos e tipos.",
+  personagem_nao_encontrada: "Personagem não encontrada nesse anime.", muitos_pedidos: "Muitos cliques seguidos. Espere um pouco.", espere: "Calma! Espere uns segundos.", sem_equipe: "Monte uma equipe antes (aba Equipe).", esgotado: "Pacote esgotado hoje. Volta amanhã!", pacote_invalido: "Pacote inválido.", inventario_cheio: "Inventário cheio. Venda alguns itens.", qtd_invalida: "Quantidade inválida.",
 };
 const SLOTS = { arma: { ic: "🗡️", nome: "Arma" }, armadura: { ic: "🛡️", nome: "Armadura" }, acessorio: { ic: "💍", nome: "Acessório" } };
 const estrelas = (n, max = 5) => "★".repeat(n) + "☆".repeat(Math.max(0, max - n));
@@ -272,7 +275,7 @@ async function abrirAba(id) {
   if (abaAtual === "abaEquipe" && id !== "abaEquipe" && sujo && !confirm("Sair sem salvar a equipe?")) return;
   abaAtual = id;
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.aba === id));
-  for (const a of ["abaPerfil", "abaPersonagens", "abaEquipe", "abaAlbum", "abaItens", "abaArena", "abaLoja"]) $(a).classList.toggle("esconder", a !== id);
+  for (const a of ["abaPerfil", "abaPersonagens", "abaEquipe", "abaAlbum", "abaItens", "abaArena", "abaLoja", "abaAdmin"]) $(a).classList.toggle("esconder", a !== id);
   window.scrollTo({ top: 0 });
   try {
     if (id === "abaPersonagens") await carregarPersonagens();
@@ -280,6 +283,7 @@ async function abrirAba(id) {
     if (id === "abaItens") await carregarItens();
     if (id === "abaAlbum") await carregarAlbum();
     if (id === "abaArena") await carregarArena();
+    if (id === "abaAdmin") await carregarAdmin();
     if (id === "abaLoja") await carregarLoja();
   } catch { toast("Não foi possível carregar. Verifique sua internet."); }
 }
@@ -565,4 +569,105 @@ $("btPvp").onclick = async () => {
       <p style="color:var(--sub);font-size:13px;text-align:center">⚔️ Dano causado: ${fmt(r.resumo.dano_meu)} · 🩸 Dano recebido: ${fmt(r.resumo.dano_deles)} · 💥 Críticos: ${r.resumo.criticos}</p>`;
   } catch (e) { $("pvpResultado").innerHTML = ""; toast(erroMsg(e)); }
   await carregarArena();
+};
+
+// ---------- 🛡️ Painel admin (Fase 8) — o servidor confere se é admin em cada ação ----------
+let adm = { eco: null, album: null };
+async function carregarAdmin() {
+  const [eco, alb, mc] = await Promise.all([api("adm_economia"), api("adm_album"), api("mercado")]);
+  adm.eco = eco; adm.album = alb;
+  const linhas = (lst) => lst.map((m) => `<div class="rank" style="padding:6px 10px"><div style="flex:1">${esc(m.motivo)} <small style="color:var(--sub)">×${fmt(m.vezes)}</small></div>
+    <small style="color:#3ecf6e">+${fmt(m.entrou)}</small>&nbsp;<small style="color:#ff6b6b">−${fmt(m.saiu)}</small></div>`).join("") || `<div class="vazio">Nada.</div>`;
+  $("admEco").innerHTML = `<div class="tabela"><div><small>MOEDAS NO JOGO</small><b>${fmt(eco.total_moedas)}</b></div><div><small>JOGADORES</small><b>${fmt(eco.jogadores)}</b></div>
+    <div><small>NO RPG</small><b>${fmt(eco.jogadores_rpg)}</b></div><div><small>BANIDOS</small><b>${fmt(eco.banidos)}</b></div></div>
+    <details open style="margin-top:8px"><summary>Entradas e saídas — 24h</summary><div class="itens" style="margin-top:6px">${linhas(eco.por_motivo_24h)}</div></details>
+    <details style="margin-top:6px"><summary>Entradas e saídas — 7 dias</summary><div class="itens" style="margin-top:6px">${linhas(eco.por_motivo_7d)}</div></details>`;
+  const mostrarCfg = () => ($("admCfg").value = JSON.stringify(eco.configs[$("admCfgChave").value] || {}, null, 2));
+  $("admCfgChave").onchange = mostrarCfg; mostrarCfg();
+  // álbum
+  const animes = [...new Set(alb.personagens.map((p) => p.anime))], sel = $("admAlbAnime"), atual = sel.value;
+  sel.innerHTML = animes.map((a) => `<option value="${esc(a)}">${esc(nomeAnime(a))}</option>`).join("");
+  if (animes.includes(atual)) sel.value = atual;
+  sel.onchange = renderAdmAlbum; renderAdmAlbum();
+  // mercado
+  $("admMercado").innerHTML = mc.anuncios.length ? mc.anuncios.map((a) => `<div class="rank"><div style="flex:1"><b>${esc(a.nome)}</b>
+    <small style="display:block;color:var(--sub)">👤 ${esc(a.vendedor_nome)} · 🪙 ${fmt(a.preco)}${a.com_itens ? " · com itens" : ""}</small></div>
+    <button class="botao sec" data-rem="${a.id}" style="width:auto;margin:0;padding:6px 10px">Remover</button></div>`).join("") : `<div class="vazio">Nenhum anúncio ativo.</div>`;
+  document.querySelectorAll("#admMercado [data-rem]").forEach((b) => b.onclick = async () => {
+    if (!confirm("Remover esse anúncio? A personagem volta para o dono (a taxa não volta).")) return;
+    try { await api("adm_mercado_remover", { anuncio: Number(b.dataset.rem) }); toast("Anúncio removido."); } catch (e) { toast(erroMsg(e)); }
+    carregarAdmin();
+  });
+  // log
+  const NOME_ACAO = { moedas: "💰 moedas", banir: "🚫 baniu", desbanir: "✅ desbaniu", config: "⚙️ regras", album_liberar: "📚 liberou", album_bloquear: "📚 bloqueou",
+    mercado_remover: "🛒 removeu anúncio", pvp_resetar: "♻️ zerou PvP" };
+  $("admLog").innerHTML = eco.log.length ? eco.log.map((l) => `<div class="rank" style="padding:6px 10px"><div style="flex:1">${NOME_ACAO[l.acao] || esc(l.acao)} ${l.alvo ? `<b>${esc(l.alvo)}</b>` : ""}
+    ${l.acao === "moedas" ? `<small>(${l.dados.delta > 0 ? "+" : ""}${fmt(l.dados.delta)})</small>` : ""}<small style="display:block;color:var(--sub)">admin ${esc(String(l.admin))} · ${new Date(l.criado_em).toLocaleString("pt-BR")}</small></div></div>`).join("")
+    : `<div class="vazio">Nenhuma ação ainda.</div>`;
+}
+
+function renderAdmAlbum() {
+  const a = $("admAlbAnime").value;
+  $("admAlbum").innerHTML = adm.album.personagens.filter((p) => p.anime === a).map((p) => `<div class="rank"><div style="flex:1"><b>${esc(p.nome)}</b>
+    <small style="display:block;color:var(--sub)">${p.cartas} carta(s) · ${p.com_imagem} com imagem no app</small></div>
+    <button class="botao ${p.liberada ? "sec" : ""}" data-alb="${esc(p.nome)}" data-lib="${p.liberada ? 0 : 1}" style="width:auto;margin:0;padding:6px 10px">${p.liberada ? "🔒 Bloquear" : "✅ Liberar"}</button></div>`).join("");
+  document.querySelectorAll("#admAlbum [data-alb]").forEach((b) => b.onclick = async () => {
+    const liberar = b.dataset.lib === "1", nome = b.dataset.alb;
+    if (liberar && !confirm(`Liberar imagens de ${nome}?\n\nConfirme: ${nome} é ADULTA na obra original e as imagens não têm nudez.`)) return;
+    try { await api("adm_album_liberar", { anime: a, nome, liberar }); toast(liberar ? `✅ ${nome} liberada. Reinicie o bot para enviar as imagens.` : `🔒 ${nome} bloqueada.`); }
+    catch (e) { toast(erroMsg(e)); }
+    carregarAdmin();
+  });
+}
+
+$("admBuscar").onclick = async () => {
+  const t = $("admBusca").value.trim(); if (!t) return;
+  try {
+    const r = await api("adm_buscar", { texto: t });
+    $("admJogadores").innerHTML = r.jogadores.length ? r.jogadores.map((j) => `<div class="rank" data-j="${j.user_id}" style="cursor:pointer"><div style="flex:1"><b>${esc(j.nome || "Sem nome")}</b>${j.banido ? " 🚫" : ""}
+      <small style="display:block;color:var(--sub)">ID ${j.user_id}</small></div><b>🪙 ${fmt(j.nekocoins)}</b></div>`).join("") : `<div class="vazio">Ninguém encontrado.</div>`;
+    document.querySelectorAll("#admJogadores [data-j]").forEach((el) => el.onclick = () => fichaAdmin(Number(el.dataset.j)));
+  } catch (e) { toast(erroMsg(e)); }
+};
+
+async function fichaAdmin(id) {
+  let r; try { r = await api("adm_jogador", { alvo: id }); } catch (e) { return toast(erroMsg(e)); }
+  const j = r.jogador;
+  folha(`<h2>👤 ${esc(j.nome || "Sem nome")} ${r.ban ? "🚫" : ""}</h2><p style="color:var(--sub);font-size:13px">ID ${j.user_id}</p>
+    <div class="tabela"><div><small>MOEDAS</small><b>${fmt(j.nekocoins)}</b></div><div><small>PERSONAGENS</small><b>${r.personagens}</b></div><div><small>ITENS</small><b>${r.equipamentos}</b></div>
+      <div><small>FIGURINHAS</small><b>${fmt(r.figurinhas)}</b></div><div><small>FASE RPG</small><b>${r.rpg ? r.rpg.fase : "-"}</b></div><div><small>PVP</small><b>${r.pvp ? r.pvp.pontos : "-"}</b></div></div>
+    ${r.ban ? `<div class="aviso">🚫 Banido: ${esc(r.ban.motivo || "sem motivo")}</div>` : ""}
+    <h2 style="margin-top:12px">💰 Moedas</h2>
+    <input id="aDelta" type="number" step="1" placeholder="Ex.: 500 para dar, -500 para tirar" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:inherit">
+    <input id="aMotivo" placeholder="Motivo (aparece no extrato)" style="width:100%;margin-top:6px;padding:10px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:inherit">
+    <button class="botao" id="aMoedas" style="margin-top:8px">Aplicar</button>
+    <button class="botao sec" id="aBan" style="margin-top:12px">${r.ban ? "✅ Desbanir do jogo" : "🚫 Banir do jogo"}</button>
+    <details style="margin-top:10px"><summary>Últimas transações</summary><div class="itens" style="margin-top:6px">${r.extrato.map((t) => `<div class="rank" style="padding:6px 10px"><div style="flex:1">${esc(t.motivo)}
+      <small style="display:block;color:var(--sub)">${new Date(t.criado_em).toLocaleString("pt-BR")}</small></div><b>${t.delta > 0 ? "+" : ""}${fmt(t.delta)}</b></div>`).join("")}</div></details>
+    <button class="botao sec" id="fecharFolha" style="margin-top:10px">Fechar</button>`);
+  $("fecharFolha").onclick = fechar;
+  $("aMoedas").onclick = async () => {
+    const delta = Math.trunc(Number($("aDelta").value) || 0); if (!delta) return toast("Digite um valor.");
+    if (!confirm(`${delta > 0 ? "Dar" : "Tirar"} 🪙 ${fmt(Math.abs(delta))} ${delta > 0 ? "para" : "de"} ${j.nome}?`)) return;
+    try { const x = await api("adm_moedas", { alvo: id, delta, motivo: $("aMotivo").value }); toast(`Feito. Novo saldo: 🪙 ${fmt(x.saldo)}`); fichaAdmin(id); } catch (e) { toast(erroMsg(e)); }
+  };
+  $("aBan").onclick = async () => {
+    const banir = !r.ban; let motivo = "";
+    if (banir) { motivo = prompt(`Motivo do banimento de ${j.nome}:`) || ""; if (!confirm(`Banir ${j.nome} do jogo?`)) return; }
+    try { await api("adm_banir", { alvo: id, banir, motivo }); toast(banir ? "🚫 Banido." : "✅ Desbanido."); fichaAdmin(id); } catch (e) { toast(erroMsg(e)); }
+  };
+}
+
+$("admCfgSalvar").onclick = async () => {
+  let valor; try { valor = JSON.parse($("admCfg").value); } catch { return toast("Texto inválido. Confira vírgulas e aspas."); }
+  const chave = $("admCfgChave").value;
+  if (!confirm(`Salvar as regras de "${chave}"? Vale na hora para todos os jogadores.`)) return;
+  try { await api("adm_config", { chave, valor }); toast("💾 Regras salvas."); await carregarAdmin(); } catch (e) { toast(erroMsg(e)); }
+};
+
+$("admPvpReset").onclick = async () => {
+  if (!confirm("Zerar o ranking PvP de TODOS os jogadores (volta para 1000 pontos)?")) return;
+  if (!confirm("Tem certeza? Não dá para desfazer.")) return;
+  try { const r = await api("adm_pvp_resetar"); toast(`♻️ Ranking zerado (${r.jogadores} jogadores).`); } catch (e) { toast(erroMsg(e)); }
+  carregarAdmin();
 };

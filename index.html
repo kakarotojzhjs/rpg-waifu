@@ -291,6 +291,25 @@
     <section class="card"><h2>🥇 Ranking PvP</h2><div class="itens" id="pvpRanking"></div></section>
    </div>
 
+   <div id="abaAdmin" class="aba esconder">
+    <section class="card"><h2>👥 Jogadores</h2>
+      <div class="filtros"><input id="admBusca" placeholder="Nome ou ID do Telegram" style="flex:1;padding:10px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:inherit">
+        <button class="botao" id="admBuscar" style="width:auto;margin:0;padding:8px 14px">🔎</button></div>
+      <div class="itens" id="admJogadores" style="margin-top:8px"></div></section>
+    <section class="card"><h2>💰 Economia</h2><div id="admEco"></div>
+      <h2 style="margin-top:12px">⚙️ Regras do jogo</h2>
+      <div class="filtros"><select id="admCfgChave"><option value="itens">Itens e loja</option><option value="farm">Batalha e farm</option><option value="mercado">Mercado</option><option value="pvp">PvP</option></select></div>
+      <textarea id="admCfg" spellcheck="false" style="width:100%;min-height:220px;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--borda);background:#0b0918;color:#cfe;font:12px monospace"></textarea>
+      <button class="botao" id="admCfgSalvar" style="margin-top:8px">💾 Salvar regras</button></section>
+    <section class="card"><h2>📚 Álbum — personagens com imagem no app</h2>
+      <div class="aviso">⚠️ Só libere personagens <b>adultas na obra original</b>. As imagens aparecem no app quando o bot reiniciar.</div>
+      <div class="filtros" style="margin-top:8px"><select id="admAlbAnime"></select></div>
+      <div class="itens" id="admAlbum" style="margin-top:8px"></div></section>
+    <section class="card"><h2>🛒 Mercado e 🏆 PvP</h2><div class="itens" id="admMercado"></div>
+      <button class="botao sec" id="admPvpReset" style="margin-top:10px">♻️ Zerar ranking PvP (nova temporada)</button></section>
+    <section class="card"><h2>📜 Últimas ações de admin</h2><div class="itens" id="admLog"></div></section>
+   </div>
+
    <div id="abaLoja" class="aba esconder">
     <section class="card"><h2>🛒 Mercado de jogadores <span class="ao-vivo">anúncios ficam 12h</span></h2>
       <div class="filtros"><select id="mercFiltro"><option value="">Todos os anúncios</option><option value="meus">Meus anúncios</option></select></div>
@@ -328,6 +347,7 @@
   <button data-aba="abaItens"><span>🎒</span>Itens</button>
   <button data-aba="abaArena"><span>🏆</span>Arena</button>
   <button data-aba="abaLoja"><span>🏪</span>Loja</button>
+  <button data-aba="abaAdmin" id="navAdmin" class="esconder"><span>🛡️</span>Admin</button>
 </nav>
 <div id="modal"></div>
 
@@ -404,6 +424,7 @@
 
   async function carregar() {
     const [perfil, extrato] = await Promise.all([chamar("perfil"), chamar("extrato")]);
+    if (perfil.admin) $("navAdmin")?.classList.remove("esconder");  // Fase 8: aba só para admins
     pintarPerfil(perfil.perfil, perfil.foto);
     pintarExtrato(extrato.extrato);
     return perfil.perfil;
@@ -433,7 +454,8 @@
       ouvirMudancas();
     } catch (e) {
       const m = String(e.message);
-      falhar(m === "login_invalido" ? "Sessão expirada. Feche e abra o jogo de novo pelo bot."
+      falhar(m === "banido" ? "🚫 Sua conta foi bloqueada no jogo. Fale com um admin do grupo."
+           : m === "login_invalido" ? "Sessão expirada. Feche e abra o jogo de novo pelo bot."
            : m === "servidor_sem_token" ? "O servidor do jogo ainda está sendo configurado. Tente mais tarde."
            : "Não foi possível conectar. Verifique sua internet.");
     }

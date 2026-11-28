@@ -137,6 +137,16 @@
   .oferta{display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;border:1px solid var(--borda);background:var(--card)}
   .oferta .botao{width:auto;padding:8px 12px;margin:0;font-size:13px}
   .drops{margin-top:6px;font-size:12px;color:var(--sub);text-align:center}
+  /* Fase 6: álbum do bot */
+  .alb-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .fig{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;border:2px solid var(--rc,#555);background:#151025;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center}
+  .fig img{width:100%;height:100%;object-fit:cover}
+  .fig.falta{opacity:.35;border-style:dashed;cursor:default}
+  .fig .num{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.6);border-radius:8px;padding:1px 6px;font-size:10px;font-weight:800}
+  .fig .qt{position:absolute;top:4px;right:4px;background:var(--ouro);color:#000;border-radius:8px;padding:1px 6px;font-size:10px;font-weight:900}
+  .fig .rot{position:absolute;left:0;right:0;bottom:0;padding:14px 4px 4px;background:linear-gradient(transparent,rgba(0,0,0,.85));font-size:11px;font-weight:800}
+  .fig .so-nome{padding:6px;font-size:12px;font-weight:800}.fig .so-nome small{display:block;color:var(--sub);font-weight:600;margin-top:4px}
+  .nav button{font-size:11px}
   .toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-bot));transform:translateX(-50%);z-index:40;background:#2a2050;border:1px solid var(--borda);
        padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 
@@ -239,6 +249,15 @@
     <div class="cartas" id="cartas"></div>
    </div>
 
+   <div id="abaAlbum" class="aba esconder">
+    <section class="card">
+      <h2>📚 Álbum de waifus <span class="ao-vivo" id="albTotal"></span></h2>
+      <div class="filtros"><select id="albAnime"></select><select id="albFiltro"><option value="">Todas</option><option value="tenho">Tenho</option><option value="falta">Faltam</option></select></div>
+      <div class="barra-frag" style="margin-top:8px"><i id="albBarra" style="width:0"></i></div>
+    </section>
+    <div class="alb-grade" id="albGrade"></div>
+   </div>
+
    <div id="abaItens" class="aba esconder">
     <section class="card">
       <h2>🎒 Equipamentos <span class="ao-vivo" id="qtdItens"></span></h2>
@@ -254,6 +273,7 @@
    </div>
 
    <div id="abaLoja" class="aba esconder">
+    <section class="card"><h2>📦 Pacotes de waifus <span class="ao-vivo">estoque igual ao do bot</span></h2><div class="itens" id="lojaPacotes"></div></section>
     <section class="card"><h2>🎁 Baús de equipamento</h2><div class="itens" id="lojaBaus"></div></section>
     <section class="card"><h2>🧩 Fragmentos do dia <span class="ao-vivo" id="lojaDia"></span></h2><div class="itens" id="lojaFrag"></div></section>
    </div>
@@ -280,6 +300,7 @@
   <button data-aba="abaPerfil" class="on"><span>👤</span>Perfil</button>
   <button data-aba="abaPersonagens"><span>🎴</span>Personagens</button>
   <button data-aba="abaEquipe"><span>⚔️</span>Equipe</button>
+  <button data-aba="abaAlbum"><span>📚</span>Álbum</button>
   <button data-aba="abaItens"><span>🎒</span>Itens</button>
   <button data-aba="abaLoja"><span>🏪</span>Loja</button>
 </nav>

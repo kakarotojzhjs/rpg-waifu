@@ -13,7 +13,7 @@ const ERROS = {
   saldo_insuficiente: "NekoCoins insuficientes.", nivel_max: "Item já está no nível máximo.", item_invalido: "Item inválido.",
   personagem_invalido: "Personagem inválida.", nada_vendido: "Nada para vender (itens equipados ou 🔒 não são vendidos).",
   fragmentos_insuficientes: "Fragmentos insuficientes.", estrela_max: "Já está com estrelas no máximo.", limite_diario: "Limite de hoje atingido.",
-  fora_da_loja: "Essa oferta mudou. Atualize a loja.", inventario_cheio: "Inventário cheio. Venda alguns itens.", qtd_invalida: "Quantidade inválida.",
+  fora_da_loja: "Essa oferta mudou. Atualize a loja.", esgotado: "Pacote esgotado hoje. Volta amanhã!", pacote_invalido: "Pacote inválido.", inventario_cheio: "Inventário cheio. Venda alguns itens.", qtd_invalida: "Quantidade inválida.",
 };
 const SLOTS = { arma: { ic: "🗡️", nome: "Arma" }, armadura: { ic: "🛡️", nome: "Armadura" }, acessorio: { ic: "💍", nome: "Acessório" } };
 const estrelas = (n, max = 5) => "★".repeat(n) + "☆".repeat(Math.max(0, max - n));
@@ -265,12 +265,13 @@ async function abrirAba(id) {
   if (abaAtual === "abaEquipe" && id !== "abaEquipe" && sujo && !confirm("Sair sem salvar a equipe?")) return;
   abaAtual = id;
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.aba === id));
-  for (const a of ["abaPerfil", "abaPersonagens", "abaEquipe", "abaItens", "abaLoja"]) $(a).classList.toggle("esconder", a !== id);
+  for (const a of ["abaPerfil", "abaPersonagens", "abaEquipe", "abaAlbum", "abaItens", "abaLoja"]) $(a).classList.toggle("esconder", a !== id);
   window.scrollTo({ top: 0 });
   try {
     if (id === "abaPersonagens") await carregarPersonagens();
     if (id === "abaEquipe") await carregarFormacoes();
     if (id === "abaItens") await carregarItens();
+    if (id === "abaAlbum") await carregarAlbum();
     if (id === "abaLoja") await carregarLoja();
   } catch { toast("Não foi possível carregar. Verifique sua internet."); }
 }
@@ -281,6 +282,7 @@ window.rpgAtualizar = () => {
   if (abaAtual === "abaPersonagens") carregarPersonagens().catch(() => {});
   if (abaAtual === "abaEquipe" && !sujo) carregarFormacoes(true).catch(() => {});
   if (abaAtual === "abaItens" && !modoVenda) carregarItens().catch(() => {});
+  if (abaAtual === "abaAlbum") carregarAlbum().catch(() => {});
 };
 
 // ---------- 🎒 Itens (Fase 5) ----------
@@ -363,7 +365,8 @@ function fichaItem(e) {
 // ---------- 🏪 Loja (Fase 5) ----------
 async function carregarLoja() {
   await garantirDados();
-  const l = await api("loja");
+  const [l, al] = await Promise.all([api("loja"), api("album")]);
+  renderPacotes(al.pacotes);
   $("lojaDia").textContent = "muda todo dia";
   $("lojaBaus").innerHTML = Object.entries(l.baus).map(([k, b]) => `<div class="oferta"><div class="ic" style="font-size:30px">🎁</div>
     <div style="flex:1"><b>${esc(b.nome)}</b><small style="display:block;color:var(--sub)">1 equipamento aleatório · mínimo ${esc(rar(dados.raridades.find((r) => r.ordem === b.min)?.chave).nome)}</small></div>
@@ -385,6 +388,80 @@ async function comprar(b) {
     if (r.equips) toast("🎁 Você ganhou: " + r.equips.map((e) => `${e.nome} (${rar(e.raridade).nome})`).join(", "));
     else if (r.fragmento) toast(r.fragmento.liberou ? `🎉 ${r.fragmento.nome} liberada!` : `🧩 ${r.fragmento.nome}: ${r.fragmento.qtd} fragmentos`);
     tg?.HapticFeedback?.notificationOccurred("success");
+  } catch (e) { toast(erroMsg(e)); }
+  await carregarLoja();
+}
+
+// ---------- 📚 Álbum do bot + 📦 Pacotes (Fase 6) ----------
+const RAR_BOT = { Comum: { e: "⚪", n: "Comum", c: "#9aa3b2" }, Incomum: { e: "🟢", n: "Incomum", c: "#3ecf6e" }, Rara: { e: "🟠", n: "Rara", c: "#ff9a3c" },
+  Epica: { e: "🟣", n: "Épica", c: "#b26bff" }, Lendaria: { e: "🔴", n: "Lendária", c: "#ff4d5e" }, Mistica: { e: "🌈", n: "Mística", c: "#ffd34a" } };
+const rb = (k) => RAR_BOT[k] || { e: "", n: k, c: "#888" };
+const nomeAnime = (a) => a.replace(/_/g, " ").replace(/^pokemon$/i, "Pokémon");
+let album = null;
+
+async function carregarAlbum() {
+  album = await api("album");
+  const animes = [...new Set(album.cartas.map((c) => c.anime))];
+  const sel = $("albAnime"), atual = sel.value;
+  sel.innerHTML = animes.map((a) => `<option value="${esc(a)}">${esc(nomeAnime(a))}</option>`).join("");
+  if (animes.includes(atual)) sel.value = atual;
+  sel.onchange = $("albFiltro").onchange = renderAlbum;
+  renderAlbum();
+}
+
+function renderAlbum() {
+  const a = $("albAnime").value, f = $("albFiltro").value;
+  const todas = album.cartas.filter((c) => c.anime === a).sort((x, y) => x.id - y.id);
+  const tenho = todas.filter((c) => c.qtd > 0).length;
+  $("albTotal").textContent = `${tenho}/${todas.length}`;
+  $("albBarra").style.width = `${todas.length ? Math.round(tenho / todas.length * 100) : 0}%`;
+  const lista = todas.filter((c) => !f || (f === "tenho" ? c.qtd > 0 : c.qtd === 0));
+  $("albGrade").innerHTML = lista.length ? lista.map((c) => {
+    const r = rb(c.raridade);
+    if (!c.qtd) return `<div class="fig falta" style="--rc:${r.c}"><span class="num">nº ${c.id}</span><div class="so-nome">❔<small>${r.e} ${esc(r.n)}</small></div></div>`;
+    const corpo = c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy"><div class="rot">${r.e} ${esc(c.nome)}</div>`
+      : `<div class="so-nome">${esc(c.nome)}<small>${r.e} ${esc(r.n)}</small><small>imagem só no bot</small></div>`;
+    return `<div class="fig" data-k="${esc(c.anime)}|${c.id}" style="--rc:${r.c}"><span class="num">nº ${c.id}</span>${c.qtd > 1 ? `<span class="qt">x${c.qtd}</span>` : ""}${corpo}</div>`;
+  }).join("") : `<div class="card vazio" style="grid-column:1/-1">Nada aqui com esse filtro.</div>`;
+  $("albGrade").querySelectorAll(".fig[data-k]").forEach((el) => el.onclick = () => {
+    const [an, id] = el.dataset.k.split("|"); const c = album.cartas.find((x) => x.anime === an && x.id == id);
+    verFigurinha(c);
+  });
+}
+
+function verFigurinha(c) {
+  const r = rb(c.raridade);
+  folha(`${c.img ? `<img src="${esc(c.img)}" alt="" style="width:100%;border-radius:14px;border:2px solid ${r.c}">` : ""}
+    <div class="nome" style="margin-top:10px">${esc(c.nome)}</div>
+    <div class="bonus"><span style="border-color:${r.c}">${r.e} ${esc(r.n)}</span><span>📖 ${esc(nomeAnime(c.anime))}</span><span>nº ${c.id}</span><span>x${c.qtd}</span></div>
+    ${c.img ? "" : `<p style="color:var(--sub);font-size:13px">A imagem dessa figurinha aparece só no bot.</p>`}
+    <button class="botao sec" style="margin-top:12px" id="fecharFolha">Fechar</button>`);
+  $("fecharFolha").onclick = fechar;
+}
+
+function renderPacotes(pacotes) {
+  $("lojaPacotes").innerHTML = pacotes.map((p) => {
+    const ch = Object.entries(p.chances).filter(([, v]) => v > 0).map(([k, v]) => `${rb(k).e}${v}%`).join(" ");
+    return `<div class="oferta"><div class="ic" style="font-size:30px">📦</div>
+      <div style="flex:1"><b>${esc(p.nome)}</b><small style="display:block;color:var(--sub)">🎁 ${p.qtd} waifus · ${p.estoque > 0 ? `🟢 ${p.estoque} em estoque` : "🔴 Esgotado"}</small>
+      <small style="display:block;color:var(--sub)">${ch}</small></div>
+      <button class="botao" data-pacote="${esc(p.tipo)}" ${p.estoque > 0 ? "" : "disabled"}>🪙 ${fmt(p.preco)}</button></div>`;
+  }).join("");
+  document.querySelectorAll("#lojaPacotes button[data-pacote]").forEach((b) => b.onclick = () => comprarPacote(b));
+}
+
+async function comprarPacote(b) {
+  b.disabled = true;
+  try {
+    const r = await api("comprar_pacote", { tipo: b.dataset.pacote });
+    tg?.HapticFeedback?.notificationOccurred("success");
+    folha(`<h2>🎉 ${esc(r.pacote)} aberto!</h2><div class="alb-grade">${r.cartas.map((c) => {
+      const k = rb(c.raridade);
+      return `<div class="fig" style="--rc:${k.c};cursor:default"><span class="num">nº ${c.carta_id}</span>${c.nova ? `<span class="qt">NOVA</span>` : ""}
+        ${c.imagem_url ? `<img src="${esc(c.imagem_url)}" alt=""><div class="rot">${k.e} ${esc(c.nome)}</div>` : `<div class="so-nome">${esc(c.nome)}<small>${k.e} ${esc(k.n)}</small></div>`}</div>`;
+    }).join("")}</div><p style="color:var(--sub);font-size:13px">💰 Saldo: ${fmt(r.saldo)} · estoque restante: ${r.estoque}</p>
+    <button class="botao sec" style="margin-top:8px" id="fecharFolha">Fechar</button>`);
+    $("fecharFolha").onclick = fechar;
   } catch (e) { toast(erroMsg(e)); }
   await carregarLoja();
 }

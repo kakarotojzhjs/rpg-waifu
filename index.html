@@ -220,6 +220,10 @@
   .mis{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--borda)}.mis:last-of-type{border-bottom:0}
   .mis .txt{flex:1;min-width:0}.mis small{color:var(--sub)}.mis button{flex:none;padding:7px 12px;border-radius:12px;border:0;font-weight:800;color:#fff;background:linear-gradient(90deg,#9b6bff,#ff5fa2)}
   .mis button:disabled{background:rgba(255,255,255,.1);color:var(--sub)}
+  .raid img.boss{width:100%;border-radius:14px;display:block;margin:6px 0}
+  .raid .hp{height:14px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0}.raid .hp i{display:block;height:100%;background:linear-gradient(90deg,#ff3d5a,#ff9f43);transition:width .6s}
+  .raid .rk{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}.raid .rk.eu{color:#ffd76a;font-weight:800}
+  .raid .bts{display:grid;gap:8px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -297,6 +301,7 @@
    </div>
 
    <div id="abaArena" class="aba esconder">
+    <section class="card raid" id="raidBox"><h2>🐉 Chefe Mundial</h2><div class="vazio">Carregando…</div></section>
     <section class="card">
       <h2>🏆 Arena PvP <span class="ao-vivo" id="pvpLutas"></span></h2>
       <div class="tabela"><div><small>PONTOS</small><b id="pvpPontos">-</b></div><div><small>POSIÇÃO</small><b id="pvpPos">-</b></div><div><small>V / D</small><b id="pvpVD">-</b></div></div>
@@ -495,6 +500,6 @@
   <button class="botao" id="btlColeta" style="margin:8px 14px;width:calc(100% - 28px)" disabled>🎁 Farm offline…</button>
   <div class="btl-nota">Batalha de verdade: a equipe em uso avança sozinha. A cada 15 fases vem um chefe. Fechou o jogo? O time continua farmando por até 12h.</div>
 </div>
-<script type="module" src="rpg.js?v=21"></script>
+<script type="module" src="rpg.js?v=22"></script>
 </body>
 </html>

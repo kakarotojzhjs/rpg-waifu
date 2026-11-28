@@ -1,4 +1,4 @@
-import { abrirBatalha } from "./batalha.js?v=21";
+import { abrirBatalha } from "./batalha.js?v=22";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -580,7 +580,50 @@ function venderPersonagem(p) {
 }
 
 // ---------- 🏆 Arena PvP (Fase 7) ----------
+// ---------- 🐉 Chefe Mundial (F11) ----------
+let raidTimer = null;
+const NOME_ERRO_RAID = { raid_fechada: "O chefe já foi embora.", sem_tentativas: "Você já usou suas 2 chances.", equipe_usada: "Essa equipe já lutou. Use outra.", sem_equipe: "Essa equipe está vazia." };
+async function carregarRaid() {
+  clearTimeout(raidTimer);
+  const el = $("raidBox"); if (!el) return;
+  const [d, f] = await Promise.all([api("raid_estado"), api("formacoes").catch(() => ({ formacoes: [] }))]);
+  const rank = (d.ranking || []).map((x, i) => `<div class="rk ${x.eu ? "eu" : ""}"><span>${["🥇", "🥈", "🥉"][i] || `${i + 1}º`} ${esc(x.nome)}</span><b>${fmt(x.dano)}</b></div>`).join("");
+  if (d.status === "ativo") {
+    const seg = Math.max(0, Math.round((new Date(d.fim) - new Date(d.agora)) / 1000));
+    const pct = Math.max(0, Math.round(d.hp / d.hp_max * 1000) / 10);
+    const usados = d.slots_usados || [], resta = d.max_tentativas - d.tentativas;
+    const eqs = (f.formacoes || []).filter((x) => x.equipe?.membros?.length);
+    const bts = resta <= 0 ? `<p style="color:var(--sub)">Você usou suas ${d.max_tentativas} chances. Volte no próximo chefe!</p>`
+      : eqs.map((x) => `<button class="botao" data-slot="${x.slot}" ${usados.includes(x.slot) ? "disabled" : ""}>⚔️ Atacar com ${esc(x.nome || "Equipe " + x.slot)}${usados.includes(x.slot) ? " (já lutou)" : ""}</button>`).join("") || `<p style="color:var(--sub)">Monte uma equipe na aba ⚔️ Equipe.</p>`;
+    el.innerHTML = `<h2>🐉 ${esc(d.nome)} <span class="ao-vivo">⏱ ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")}</span></h2>
+      <img class="boss" src="raid/${esc(d.slug)}.gif" alt="">
+      <div class="hp"><i style="width:${pct}%"></i></div><small>❤️ ${fmt(d.hp)} / ${fmt(d.hp_max)} (${pct}%)</small>
+      <p style="margin:8px 0 0">Seu dano: <b>${fmt(d.meu_dano)}</b> · posição <b>${d.meu_dano ? d.minha_pos + "º" : "-"}</b> · chances: <b>${resta}/${d.max_tentativas}</b></p>
+      <div class="bts">${bts}</div>
+      <p style="color:var(--sub);font-size:12px">Cada chance usa uma equipe diferente e dura até ela cair. Todos que derem dano ganham moedas e fragmentos; o top 3 ganha waifus para o álbum. Se o chefe cair, prêmio em dobro!</p>
+      ${rank ? `<h2 style="margin-top:10px">🏆 Ranking de dano</h2>${rank}` : ""}`;
+    el.querySelectorAll("button[data-slot]").forEach((b) => b.onclick = async () => {
+      el.querySelectorAll("button[data-slot]").forEach((x) => (x.disabled = true));
+      b.textContent = "⚔️ Lutando…";
+      try { const r = await api("raid_atacar", { slot: Number(b.dataset.slot) });
+        toast(`💥 Você causou ${fmt(r.dano)} de dano!${r.derrotado ? " O chefe caiu! 🎉" : ""}`); tg?.HapticFeedback?.notificationOccurred?.("success"); }
+      catch (e) { toast(NOME_ERRO_RAID[e.message] || "Não deu para atacar agora."); }
+      carregarRaid().catch(() => {});
+    });
+    raidTimer = setTimeout(() => { if (abaAtual === "abaArena") carregarRaid().catch(() => {}); }, 5000);
+  } else if (d.status === "encerrado" && d.resultado) {
+    const res = d.resultado;
+    const top = (res.top || []).map((t) => `<div class="rk"><span>${["🥇", "🥈", "🥉"][t.pos - 1]} ${esc(t.nome)}</span><b>${fmt(t.dano)}</b></div>`).join("");
+    el.innerHTML = `<h2>🐉 ${esc(res.nome || d.nome)} ${res.derrotado ? "foi derrotado! 🎉" : "fugiu…"}</h2>
+      <p style="color:var(--sub);font-size:13px">${fmt(res.participantes)} jogadores lutaram. Prêmios já entregues.${d.meu_dano ? ` Seu dano: <b>${fmt(d.meu_dano)}</b>.` : ""}</p>${top}
+      <p style="color:var(--sub);font-size:12px">O próximo chefe aparece num horário surpresa. O bot avisa no grupo!</p>`;
+  } else {
+    el.innerHTML = `<h2>🐉 Chefe Mundial</h2><p style="color:var(--sub);font-size:13px">Um chefe gigante aparece 1 vez por dia em horário surpresa e fica 10 minutos. O bot avisa no grupo — corra para atacar!</p>`;
+  }
+}
+
 async function carregarArena() {
+  carregarRaid().catch(() => {});
   await garantirDados();
   const s = await api("pvp_estado");
   $("pvpPontos").textContent = fmt(s.pontos); $("pvpPos").textContent = (s.vitorias + s.derrotas) ? `#${s.posicao}` : "-";
@@ -708,3 +751,6 @@ $("admPvpReset").onclick = async () => {
   try { const r = await api("adm_pvp_resetar"); toast(`♻️ Ranking zerado (${r.jogadores} jogadores).`); } catch (e) { toast(erroMsg(e)); }
   carregarAdmin();
 };
+
+// Aberto pelo botão do aviso do chefe no grupo (startapp=raid)
+if (tg?.initDataUnsafe?.start_param === "raid") abrirAba("abaArena");

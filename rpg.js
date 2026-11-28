@@ -1,4 +1,4 @@
-import { abrirBatalha } from "./batalha.js?v=22";
+import { abrirBatalha } from "./batalha.js?v=23";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -591,13 +591,20 @@ async function carregarRaid() {
   if (d.status === "ativo") {
     const seg = Math.max(0, Math.round((new Date(d.fim) - new Date(d.agora)) / 1000));
     const pct = Math.max(0, Math.round(d.hp / d.hp_max * 1000) / 10);
+    // barras de vida (ex.: x25): cada barra tem uma cor; ao acabar uma, aparece a próxima e o chefe fica mais forte
+    const nb = Math.max(1, d.barras || 1), porBarra = d.hp_max / nb, resta_b = d.hp > 0 ? Math.ceil(d.hp / porBarra) : 0;
+    const noAtual = Math.round(d.hp - (resta_b - 1) * porBarra), wb = Math.max(0, Math.min(100, noAtual / porBarra * 100));
+    const CB = ["#ff3d5a", "#ff9f43", "#ffd93d", "#6bcb77", "#00d2d3", "#4d96ff", "#9b6bff", "#ff5fa2"];
+    const corB = CB[(resta_b - 1 + CB.length * 9) % CB.length], corProx = resta_b > 1 ? CB[(resta_b - 2 + CB.length * 9) % CB.length] : "#1a1030";
+    const furia = Math.round((d.forca_por_barra || 0) * (nb - resta_b) * 100);
     const usados = d.slots_usados || [], resta = d.max_tentativas - d.tentativas;
     const eqs = (f.formacoes || []).filter((x) => x.equipe?.membros?.length);
     const bts = resta <= 0 ? `<p style="color:var(--sub)">Você usou suas ${d.max_tentativas} chances. Volte no próximo chefe!</p>`
       : eqs.map((x) => `<button class="botao" data-slot="${x.slot}" ${usados.includes(x.slot) ? "disabled" : ""}>⚔️ Atacar com ${esc(x.nome || "Equipe " + x.slot)}${usados.includes(x.slot) ? " (já lutou)" : ""}</button>`).join("") || `<p style="color:var(--sub)">Monte uma equipe na aba ⚔️ Equipe.</p>`;
     el.innerHTML = `<h2>🐉 ${esc(d.nome)} <span class="ao-vivo">⏱ ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")}</span></h2>
-      <img class="boss" src="raid/${esc(d.slug)}.gif" alt="">
-      <div class="hp"><i style="width:${pct}%"></i></div><small>❤️ ${fmt(d.hp)} / ${fmt(d.hp_max)} (${pct}%)</small>
+      <div class="bossBox"><img class="boss" src="raid/${esc(d.slug)}.gif" alt="">
+        <div class="bhp"><b class="bx">x${resta_b}</b><div class="bbar" style="background:${corProx}"><i style="width:${wb}%;background:${corB}"></i></div><b class="bn">${fmt(noAtual)}/${fmt(Math.round(porBarra))}</b></div></div>
+      <small>❤️ Vida total ${fmt(d.hp)} / ${fmt(d.hp_max)} (${pct}%)${furia ? ` · 🔥 Fúria: +${furia}% de ataque` : ""}</small>
       <p style="margin:8px 0 0">Seu dano: <b>${fmt(d.meu_dano)}</b> · posição <b>${d.meu_dano ? d.minha_pos + "º" : "-"}</b> · chances: <b>${resta}/${d.max_tentativas}</b></p>
       <div class="bts">${bts}</div>
       <p style="color:var(--sub);font-size:12px">Cada chance usa uma equipe diferente e dura até ela cair. Todos que derem dano ganham moedas e fragmentos; o top 3 ganha waifus para o álbum. Se o chefe cair, prêmio em dobro!</p>

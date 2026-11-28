@@ -8,22 +8,12 @@ const POS = { 1: [0.42, 14, 1], 2: [0.34, 70, 0.88], 3: [0.25, 40, 0.94], 4: [0.
 const CORPO_A_CORPO = ["guerreiro", "assassino", "guardiao"];
 const COR_EL = { fogo: "#ff7a3d", gelo: "#9fe6ff", vento: "#8ff0b0", terra: "#d9a25e", raio: "#ffe14d", agua: "#4fb0ff", luz: "#fff3b0", trevas: "#b07cff" };
 const VEL = { caminhada: 170, ataque: 170, habilidade: 230, dano: 190 };
-const MOBS = [
-  { nome: "Slime Verde", cor: "#5bd16b", hp: 1.0 }, { nome: "Slime de Fogo", cor: "#ff6b3d", hp: 1.4 },
-  { nome: "Slime Gélido", cor: "#7fd8ff", hp: 1.8 }, { nome: "Slime Sombrio", cor: "#8a5cff", hp: 2.4 },
-];
-let rodando = false, ciclo = 0;
-
-function slimeSVG(cor) {
-  ciclo++;
-  return `<svg viewBox="0 0 120 100" width="110" height="92"><defs><radialGradient id="g${ciclo}" cx="40%" cy="30%" r="75%">
-    <stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".25" stop-color="${cor}"/><stop offset="1" stop-color="${cor}" stop-opacity=".8"/></radialGradient></defs>
-    <ellipse cx="60" cy="94" rx="44" ry="6" fill="rgba(0,0,0,.35)"/>
-    <path d="M14 88 C10 50 30 14 60 14 C90 14 110 50 106 88 Z" fill="url(#g${ciclo})" stroke="#1a0f2e" stroke-width="4"/>
-    <ellipse cx="44" cy="56" rx="7" ry="10" fill="#1a0f2e"/><ellipse cx="74" cy="56" rx="7" ry="10" fill="#1a0f2e"/>
-    <circle cx="46" cy="52" r="3" fill="#fff"/><circle cx="76" cy="52" r="3" fill="#fff"/>
-    <path d="M50 72 Q60 80 70 72" stroke="#1a0f2e" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
-}
+let rodando = false;
+const ST_TXT = { veneno: "☠️ Veneno", atordoado: "💫 Atordoado", fraco: "⬇️ Fraco" };
+// Monstros: quadros 1=parado, 2..(n-2)=ataque, n-1=dano, n=morte (arquivos com parado em 150px de altura)
+const quadroMob = (m, n) => `monstros/${m.slug}/${n}.webp`;
+function mostrarQuadro(m, n) { m.img.src = quadroMob(m, n); }
+async function ataqueMob(m) { for (let n = 2; n <= m.quadros - 2; n++) { mostrarQuadro(m, n); await espera(150); } }
 
 // Carrega o quadro e descobre onde estão os pés (centro da tinta na parte de baixo) para alinhar sem "pular"
 const tela = document.createElement("canvas");
@@ -195,11 +185,19 @@ let modoFarm = false, derrotasSeguidas = 0, vitoriasFarm = 0;
 
 function desenharMob(palco, m, i, total) {
   const el = document.createElement("div"); el.className = "mob entra" + (m.chefe ? " chefe" : "");
-  el.style.right = `${2 + i * 17}%`; el.style.bottom = `${14 + (i % 2) * 46}px`; el.style.zIndex = 60 - i;
-  el.innerHTML = slimeSVG(COR_EL[m.elemento] || "#5bd16b") + `<div class="vida mobvida"><i></i></div><small>${m.nome}</small>`;
-  palco.append(el); return { ...m, el, hpMax: m.hp, vida: el.querySelector(".mobvida i") };
+  el.style.right = `${1 + i * 24}%`; el.style.bottom = `${10 + (i % 2) * 52}px`; el.style.zIndex = 60 - i;
+  const esc = (m.chefe ? 150 : 88) / 150;
+  el.innerHTML = `<div class="vida mobvida"><i></i></div><img class="spr" alt=""><small>${m.nome}</small>`;
+  const img = el.querySelector("img"); img.onload = () => { img.style.height = img.naturalHeight * esc + "px"; };
+  for (let n = 2; n <= m.quadros; n++) new Image().src = quadroMob(m, n);   // pré-carrega
+  palco.append(el); const x = { ...m, el, img, hpMax: m.hp, vida: el.querySelector(".mobvida i") }; mostrarQuadro(x, 1); return x;
 }
-function setVida(x, hp) { x.hp = hp; x.vida.style.width = Math.max(0, hp / x.hpMax * 100) + "%"; if (hp <= 0 && x.el.classList.contains("mob")) x.el.classList.add("morre"); }
+function setVida(x, hp) {
+  x.hp = hp; x.vida.style.width = Math.max(0, hp / x.hpMax * 100) + "%";
+  if (!x.img) return;
+  if (hp <= 0) { mostrarQuadro(x, x.quadros); setTimeout(() => x.el.classList.add("morre"), 350); }
+  else { mostrarQuadro(x, x.quadros - 1); clearTimeout(x.tv); x.tv = setTimeout(() => x.hp > 0 && mostrarQuadro(x, 1), 260); }
+}
 
 async function golpearMob(h, mob, palco, especial, valor, crit) {
   const alvoX = mob.el.offsetLeft + 40, meuX = xPes(h.el), cor = COR_EL[h.p.elemento] || "#fff", ef = h.efeitos || {};
@@ -221,15 +219,23 @@ async function golpearMob(h, mob, palco, especial, valor, crit) {
 }
 
 async function tocarEvento(e, H, M, palco) {
+  if (e.t === "veneno" || e.t === "preso") {   // status nas heroínas
+    const a = H[e.alvo]; if (!a || a.hp <= 0) return;
+    if (e.t === "preso") { numero(palco, xPes(a.el) - 14, POS[a.pos][1] + ALTURA, "💫", "levou"); await espera(350); return; }
+    numero(palco, xPes(a.el) - 10, POS[a.pos][1] + ALTURA, "☠️-" + e.dano, "levou"); setVida(a, e.hp);
+    if (e.hp <= 0) { await tocar(a, "morte", 160); a.el.classList.add("caida"); } else await espera(300);
+    return;
+  }
   const h = H[e.de], m = M[e.de];
   if (m) {   // inimigo ataca
     const alvo = H[e.alvo]; if (!alvo) return;
     const dist = xPes(alvo.el) + 40 - m.el.offsetLeft;
     m.el.style.transition = "transform .28s ease-in"; m.el.style.transform = `translateX(${dist}px) translateY(-30px)`; await espera(280);
-    m.el.style.transform = `translateX(${dist}px)`; await espera(100);
-    impacto(palco, xPes(alvo.el), POS[alvo.pos][1] + 40, COR_EL[m.elemento]);
-    numero(palco, xPes(alvo.el) - 10, POS[alvo.pos][1] + ALTURA, "-" + e.dano, "levou"); setVida(alvo, e.hp);
-    m.el.style.transition = "transform .32s ease-out"; m.el.style.transform = "";
+    m.el.style.transform = `translateX(${dist}px)`; await ataqueMob(m);
+    impacto(palco, xPes(alvo.el), POS[alvo.pos][1] + 40, e.crit ? "#ffe14d" : "#ff5a5a");
+    numero(palco, xPes(alvo.el) - 10, POS[alvo.pos][1] + ALTURA, (e.crit ? "💥 -" : "-") + e.dano, e.crit ? "crit" : "levou"); setVida(alvo, e.hp);
+    if (e.st) numero(palco, xPes(alvo.el) - 20, POS[alvo.pos][1] + ALTURA + 26, ST_TXT[e.st], "levou");
+    m.el.style.transition = "transform .32s ease-out"; m.el.style.transform = ""; mostrarQuadro(m, 1);
     if (e.hp <= 0) { await tocar(alvo, "morte", 160); alvo.el.classList.add("caida"); } else { await tocar(alvo, "dano", VEL.dano); parado(alvo); }
     await espera(150); return;
   }
@@ -270,7 +276,7 @@ async function loop(estado) {
     await andar(Object.values(H), palco, 1300); if (!rodando) break;
     const M = {}; r.inimigos.forEach((m, i) => (M[m.id] = desenharMob(palco, m, i, r.inimigos.length)));
     await espera(60); Object.values(M).forEach((m) => m.el.classList.remove("entra")); await espera(500);
-    $("btlInfo").textContent = r.chefe ? "👑 Chefe!" : `⚔️ ${r.inimigos[0].nome}${r.inimigos.length > 1 ? " ×" + r.inimigos.length : ""}`;
+    $("btlInfo").textContent = r.chefe ? "👑 Chefe!" : "⚔️ " + r.inimigos.map((m) => m.nome).join(" · ");
     for (const e of r.eventos) { if (!rodando) break; await tocarEvento(e, H, M, palco); await espera(120); }
     if (!rodando) break;
     const res = r.resultado;

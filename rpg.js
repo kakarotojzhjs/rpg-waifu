@@ -33,9 +33,11 @@ async function garantirDados() {
   for (const id of ["fRar", "fEl", "fCl"]) $(id).onchange = renderCartas;
 }
 
-function arte(p, cls = "arte") {
+const icone = (p) => p.imagem_url ? p.imagem_url.replace(/carta\.webp$/, "icone.webp") : null;
+function arte(p, cls = "arte", rosto = false) {
   const e = ele(p.elemento), c = cla(p.classe);
-  const img = p.imagem_url ? `<img src="${esc(p.imagem_url)}" alt="" loading="lazy">` : `<div class="ini">${esc(p.nome[0])}</div><div class="breve">arte em breve</div>`;
+  const url = rosto ? icone(p) : p.imagem_url;
+  const img = url ? `<img src="${esc(url)}" alt="" loading="lazy">` : `<div class="ini">${esc(p.nome[0])}</div><div class="breve">arte em breve</div>`;
   return `<div class="${cls}" style="--ec:${e.cor}">${img}<div class="emo">${e.emoji}${c.emoji}</div></div>`;
 }
 
@@ -139,7 +141,7 @@ function renderEquipe() {
     const p = pers.find((x) => x.id == id);
     if (!p) return `<div class="pos" data-pos="${pos}"><span class="num">${pos}</span>＋ Vazio</div>`;
     const certo = cla(p.classe).linha === POS_LINHA[pos];
-    return `<div class="pos cheia" data-pos="${pos}" style="--rc:${rar(p.raridade).cor}">${arte(p)}<span class="num">${pos}</span>
+    return `<div class="pos cheia" data-pos="${pos}" style="--rc:${rar(p.raridade).cor}">${arte(p, "arte", true)}<span class="num">${pos}</span>
       <span class="certo" title="${certo ? "Posição ideal (+5%)" : "Fora da posição ideal"}">${certo ? "✅" : "↔️"}</span><span class="nome-pos">${esc(p.nome)}</span></div>`;
   };
   const linha = (nome, poss) => `<div class="linha-campo"><div class="rot">${nome}</div></div><div class="linha-campo">${poss.map(tile).join("")}</div>`;
@@ -161,7 +163,7 @@ function escolher(pos) {
       <div class="esc" data-id=""><div class="mini" style="--ec:#333;--rc:#555">🗑️</div><div><b>Deixar vazio</b></div></div>
       ${lista.map((p) => {
         const r = rar(p.raridade), c = cla(p.classe), e = ele(p.elemento), em = ocupado[p.id];
-        const img = p.imagem_url ? `<img src="${esc(p.imagem_url)}" alt="">` : esc(p.nome[0]);
+        const img = p.imagem_url ? `<img src="${esc(icone(p))}" alt="">` : esc(p.nome[0]);
         return `<div class="esc" data-id="${p.id}" ${p.bloqueado ? 'style="opacity:.45"' : ""}>
           <div class="mini" style="--ec:${e.cor};--rc:${r.cor}">${img}</div>
           <div style="flex:1"><b>${esc(p.nome)}</b> ${c.linha === ideal ? "✅" : ""}<small>${esc(r.nome)} · ${e.emoji} ${c.emoji} ${esc(c.nome)} · Nv ${p.nivel}</small></div>

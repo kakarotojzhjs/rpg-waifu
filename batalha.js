@@ -25,7 +25,7 @@ async function suprema(palco, h, nome, emAliados) {
 }
 const posDe = (x) => x.img !== undefined && x.slug ? [x.el.offsetLeft + 40, 130] : [xPes(x.el) - 10, POS[x.pos][1] + ALTURA];
 // Monstros: quadros 1=parado, 2..(n-2)=ataque, n-1=dano, n=morte (arquivos com parado em 150px de altura)
-const quadroMob = (m, n) => `monstros/${m.slug}/${n}.webp`;
+const quadroMob = (m, n) => `monstros/${m.slug}/${n}.webp?v=2`;
 function mostrarQuadro(m, n) { m.img.src = quadroMob(m, n); }
 async function ataqueMob(m) { for (let n = 2; n <= m.quadros - 2; n++) { mostrarQuadro(m, n); await espera(150); } }
 

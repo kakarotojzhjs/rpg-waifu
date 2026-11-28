@@ -202,7 +202,8 @@ let modoFarm = false, derrotasSeguidas = 0, vitoriasFarm = 0;
 
 function desenharMob(palco, m, i, total) {
   const el = document.createElement("div"); el.className = "mob entra" + (m.chefe ? " chefe" : "");
-  el.style.right = `${2 + i * 20}%`; el.style.bottom = `${10 + (i % 2) * 52}px`; el.style.zIndex = 60 - i;
+  const L = [[1, 0], [19, 0], [37, 0], [10, 72], [28, 72]][i] || [3 + i * 15, 0];   // 5 monstros: 3 na frente, 2 atrás
+  el.style.right = `${L[0]}%`; el.style.bottom = `${10 + L[1]}px`; el.style.zIndex = L[1] ? 40 - i : 60 - i;
   const esc = (m.chefe ? 150 : 88) / 150;
   el.innerHTML = `<div class="vida mobvida"><i></i></div><img class="spr" alt=""><small>${m.nome}</small>`;
   const img = el.querySelector("img"); img.onload = () => { img.style.height = img.naturalHeight * esc + "px"; };

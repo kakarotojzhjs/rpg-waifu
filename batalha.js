@@ -340,12 +340,13 @@ async function loop(estado) {
 }
 
 // Fase 5: resumo curto dos drops (equipamentos e fragmentos)
-const temDrops = (d) => !!d && ((d.equips || []).length + (d.fragmentos || []).length) > 0;
+const temDrops = (d) => !!d && ((d.equips || []).length + (d.fragmentos || []).length + (d.waifus || []).length) > 0;
 function textoDrops(d) {
   if (!temDrops(d)) return "";
   const eq = (d.equips || []).map((e) => e.vendido ? `${e.nome} (vendido +${e.moedas}🪙)` : `🎒 ${e.nome}`);
   const fr = (d.fragmentos || []).map((f) => f.liberou ? `🎉 ${f.nome} liberada!` : `🧩 ${f.nome} +${f.ganhou}`);
-  return " · " + [...eq, ...fr].join(" · ");
+  const wf = (d.waifus || []).map((w) => `💖 ${w.nome} na mochila!`);
+  return " · " + [...wf, ...eq, ...fr].join(" · ");
 }
 
 async function atualizarColeta() {

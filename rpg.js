@@ -1,4 +1,4 @@
-import { abrirBatalha } from "./batalha.js?v=19";
+import { abrirBatalha } from "./batalha.js?v=20";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -412,13 +412,28 @@ const nomeAnime = (a) => a.replace(/_/g, " ").replace(/^pokemon$/i, "Pokémon");
 let album = null;
 
 async function carregarAlbum() {
-  album = await api("album");
+  const [al, mo] = await Promise.all([api("album"), api("mochila").catch(() => null)]);
+  album = al; renderMochila(mo);
   const animes = [...new Set(album.cartas.map((c) => c.anime))];
   const sel = $("albAnime"), atual = sel.value;
   sel.innerHTML = animes.map((a) => `<option value="${esc(a)}">${esc(nomeAnime(a))}</option>`).join("");
   if (animes.includes(atual)) sel.value = atual;
   sel.onchange = $("albFiltro").onchange = renderAlbum;
   renderAlbum();
+}
+
+// Mochila: waifus que caíram no RPG esperando o jogador coletar
+function renderMochila(mo) {
+  const el = $("albMochila"), it = mo?.itens || [];
+  if (!it.length) { el.innerHTML = `<h2>🎒 Mochila <span class="ao-vivo">0/${mo?.max ?? 30}</span></h2><p style="color:var(--sub);font-size:13px;margin:0">Vazia. Waifus do álbum podem cair (bem raramente) nas batalhas do RPG.</p>`; return; }
+  el.innerHTML = `<h2>🎒 Mochila <span class="ao-vivo">${it.length}/${mo.max}</span></h2>
+    <div class="bonus">${it.map((w) => { const r = rb(w.raridade); return `<span style="border-color:${r.c}">${r.e} ${esc(w.nome || "?")}</span>`; }).join("")}</div>
+    <button class="botao" id="btnColetarMochila" style="margin-top:10px">💖 Coletar ${it.length} para o álbum</button>`;
+  $("btnColetarMochila").onclick = async () => {
+    try { const r = await api("mochila_coletar"); const n = r.coletadas.filter((c) => c.nova).length;
+      toast(`💖 ${r.coletadas.length} waifu(s) no álbum!${n ? ` (${n} nova${n > 1 ? "s" : ""})` : ""}`); tg?.HapticFeedback?.notificationOccurred?.("success"); await carregarAlbum(); }
+    catch (e) { toast("Não deu para coletar agora."); }
+  };
 }
 
 function renderAlbum() {

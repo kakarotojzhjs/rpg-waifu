@@ -294,6 +294,7 @@ async function tocarEvento(e, H, M, palco) {
 async function loop(estado) {
   const palco = $("palco");
   let herois = null;
+  let cenX = 0;
   while (rodando) {
     let r;
     try { r = await api("batalha", { modo: modoFarm ? "farm" : "avancar" }); }
@@ -305,8 +306,13 @@ async function loop(estado) {
     if (!herois) herois = await montarHerois(estado);
     const H = {};
     for (const h of herois) { const s = r.herois.find((x) => x.pos === h.pos); if (!s) continue; h.hp = h.hpMax = s.hp; h.sup = s.sup; h.en0 = s.en || 0; desenharHeroi(h, palco); H["h" + h.pos] = h; }
-    $("btlFase").textContent = `Mapa ${r.mapa} · Fase ${r.fase}${r.chefe ? " 👑 CHEFE" : ""}${modoFarm ? " (farm)" : ""}`;
+    $("btlFase").textContent = `${r.mapaNome || "Mapa " + r.mapa} · Fase ${r.fase}${r.chefe ? " 👑 CHEFE" : ""}${modoFarm ? " (farm)" : ""}`;
     $("btlInfo").textContent = "Avançando…";
+    if (r.cenario) { // F9: fundo do mapa (repete na horizontal e desliza quando a equipe anda)
+      const pc = palco.parentNode;
+      if (pc.dataset.cen != r.cenario) { pc.dataset.cen = r.cenario; pc.style.setProperty("--cen", `url(cenarios/${r.cenario}.webp)`); pc.classList.add("cen"); }
+      cenX -= 180; pc.style.backgroundPosition = `calc(50% + ${cenX}px) 100%`;
+    }
     await andar(Object.values(H), palco, 700); if (!rodando) break;
     const M = {}; r.inimigos.forEach((m, i) => (M[m.id] = desenharMob(palco, m, i, r.inimigos.length)));
     await espera(60); Object.values(M).forEach((m) => m.el.classList.remove("entra")); await espera(500);

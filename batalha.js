@@ -295,6 +295,7 @@ async function loop(estado) {
   const palco = $("palco");
   let herois = null;
   let cenX = 0;
+  const CEU = ["#0b2559","#a74156","#101249","#41d0f5","#1981f6","#5c131f","#112544","#3091f7","#250e33","#221c7c","#125494","#2e1a6f","#3c6e61","#8050b7","#021a50","#703d6c","#3c2134","#1a3e6b","#481251","#073b81","#c34a5c","#b43e43","#311616","#041e5e","#3d6434","#341839","#241f33","#6098e2","#0e1b72","#1347b6","#2a5e74","#0b1059","#282282","#141d5d","#342072","#789bcf","#0c2c63","#51224a","#281c6b","#60081f"];   // cor do topo de cada cenário (preenche o céu acima da imagem)
   while (rodando) {
     let r;
     try { r = await api("batalha", { modo: modoFarm ? "farm" : "avancar" }); }
@@ -310,8 +311,8 @@ async function loop(estado) {
     $("btlInfo").textContent = "Avançando…";
     if (r.cenario) { // F9: fundo do mapa (repete na horizontal e desliza quando a equipe anda)
       const pc = palco.parentNode;
-      if (pc.dataset.cen != r.cenario) { pc.dataset.cen = r.cenario; pc.style.setProperty("--cen", `url(cenarios/${r.cenario}.webp)`); pc.classList.add("cen"); }
-      cenX -= 180; pc.style.backgroundPosition = `calc(50% + ${cenX}px) 100%`;
+      if (pc.dataset.cen != r.cenario) { pc.dataset.cen = r.cenario; pc.style.setProperty("--cen", `url(cenarios/${r.cenario}.webp)`); pc.style.setProperty("--ceu", CEU[(r.cenario - 1) % CEU.length]); pc.classList.add("cen"); }
+      cenX -= 140; pc.style.backgroundPosition = `0 0,calc(50% + ${cenX}px) 100%`;
     }
     await andar(Object.values(H), palco, 700); if (!rodando) break;
     const M = {}; r.inimigos.forEach((m, i) => (M[m.id] = desenharMob(palco, m, i, r.inimigos.length)));

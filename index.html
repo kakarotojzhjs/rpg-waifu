@@ -177,7 +177,7 @@
   .palco.andando{animation:rolar .9s linear infinite}
   .palco.andando::before{animation:rolar2 2.4s linear infinite}
   @keyframes rolar{to{background-position:0 0,-240px 0}} @keyframes rolar2{to{background-position:0 0,-260px 0}}
-  .palco.cen{background:var(--cen) repeat-x;background-size:auto 100%;background-position:50% 100%;transition:background-position .7s linear;animation:none!important}.palco.cen::before{display:none}.palco.cen .camada{bottom:60px}
+  .palco.cen{background:linear-gradient(var(--ceu) 0,var(--ceu) 20%,transparent 27%),var(--cen) repeat-x var(--ceu);background-size:100% 100%,auto 82%;background-position:0 0,50% 100%;transition:background-position .7s linear;animation:none!important}.palco.cen::before{display:none}
   .heroi{position:absolute;width:0;height:0;filter:drop-shadow(0 6px 4px rgba(0,0,0,.45))}.heroi.passo{margin-bottom:2px}
   .heroi img,.heroi canvas{position:absolute;bottom:0;display:block;max-width:none}
   .heroi .bola{position:absolute;bottom:20px;left:-26px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:900;color:#1a0f2e;border:3px solid #fff}
@@ -489,6 +489,6 @@
   <button class="botao" id="btlColeta" style="margin:8px 14px;width:calc(100% - 28px)" disabled>🎁 Farm offline…</button>
   <div class="btl-nota">Batalha de verdade: a equipe em uso avança sozinha. A cada 15 fases vem um chefe. Fechou o jogo? O time continua farmando por até 12h.</div>
 </div>
-<script type="module" src="rpg.js?v=18"></script>
+<script type="module" src="rpg.js?v=19"></script>
 </body>
 </html>

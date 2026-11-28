@@ -44,7 +44,7 @@ function carregarQuadro(src) {
         for (let y = 0; y < faixa; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60) { soma += x; n++; }
         if (n) pe = soma / n;
       } catch { /* sem leitura: usa o meio */ }
-      ok({ src, w: i.naturalWidth, h: i.naturalHeight, pe });
+      ok({ src, w: i.naturalWidth, h: i.naturalHeight, pe, img: i });
     };
     i.onerror = () => ok(null); i.src = src;
   });
@@ -81,10 +81,10 @@ function desenharHeroi(h, palco) {
   const [px, py] = POS[h.pos];
   const el = document.createElement("div"); el.className = "heroi";
   el.style.left = `${px * 100}%`; el.style.bottom = `${py}px`; el.style.zIndex = 100 - py;
-  if (h.quadros) { const img = document.createElement("img"); el.append(img); h.img = img; }
+  if (h.quadros) { const img = document.createElement("canvas"); img.className = "spr-h"; el.append(img); h.img = img; }
   else { const b = document.createElement("div"); b.className = "bola"; b.textContent = h.p.nome[0]; b.style.background = COR_EL[h.p.elemento] || "#9b6bff"; el.append(b); h.bola = b; }
   const vida = document.createElement("div"); vida.className = "vida"; vida.innerHTML = "<i></i>"; el.append(vida);
-  if (h.sup) { const en = document.createElement("div"); en.className = "energia"; en.innerHTML = "<i></i>"; el.append(en); h.en = en.firstChild; }
+  if (h.sup) { const en = document.createElement("div"); en.className = "energia"; en.innerHTML = "<i></i>"; el.append(en); h.en = en.firstChild; h.en.style.width = (h.en0 || 0) + "%"; }
   h.el = el; h.vida = vida.firstChild; palco.append(el);
   quadro(h, "parada", 0);
 }
@@ -93,7 +93,9 @@ function desenharHeroi(h, palco) {
 function quadro(h, anim, i) {
   if (!h.img) return;
   const lista = h.quadros[anim]?.length ? h.quadros[anim] : h.quadros.parada; const q = lista[Math.min(i, lista.length - 1)];
-  h.img.src = q.src; h.img.style.height = q.h * h.escala + "px"; h.img.style.left = -q.pe * h.escala + "px";
+  if (h.img.width !== q.w || h.img.height !== q.h) { h.img.width = q.w; h.img.height = q.h; }
+  const c = h.img.getContext("2d"); c.clearRect(0, 0, q.w, q.h); c.drawImage(q.img, 0, 0);   // canvas: troca de quadro sem piscar
+  h.img.style.height = q.h * h.escala + "px"; h.img.style.left = -q.pe * h.escala + "px";
 }
 async function tocar(h, anim, ms, aoChegarNoFim) {
   if (!h.img) {
@@ -200,7 +202,7 @@ let modoFarm = false, derrotasSeguidas = 0, vitoriasFarm = 0;
 
 function desenharMob(palco, m, i, total) {
   const el = document.createElement("div"); el.className = "mob entra" + (m.chefe ? " chefe" : "");
-  el.style.right = `${1 + i * 24}%`; el.style.bottom = `${10 + (i % 2) * 52}px`; el.style.zIndex = 60 - i;
+  el.style.right = `${1 + i * 21}%`; el.style.bottom = `${10 + (i % 2) * 52}px`; el.style.zIndex = 60 - i;
   const esc = (m.chefe ? 150 : 88) / 150;
   el.innerHTML = `<div class="vida mobvida"><i></i></div><img class="spr" alt=""><small>${m.nome}</small>`;
   const img = el.querySelector("img"); img.onload = () => { img.style.height = img.naturalHeight * esc + "px"; };
@@ -209,7 +211,7 @@ function desenharMob(palco, m, i, total) {
 }
 function setVida(x, hp) {
   x.hp = hp; x.vida.style.width = Math.max(0, hp / x.hpMax * 100) + "%";
-  if (!x.img) return;
+  if (!x.slug) return;   // daqui pra baixo só monstros
   if (hp <= 0) { mostrarQuadro(x, x.quadros); setTimeout(() => x.el.classList.add("morre"), 350); }
   else { mostrarQuadro(x, x.quadros - 1); clearTimeout(x.tv); x.tv = setTimeout(() => x.hp > 0 && mostrarQuadro(x, 1), 260); }
 }
@@ -244,7 +246,17 @@ async function tocarEvento(e, H, M, palco) {
     return;
   }
   { const q = H[e.de]; if (q?.en && e.en != null) q.en.style.width = e.en + "%"; }
-  if (e.sup && H[e.de]) { H[e.de].en.parentNode.classList.remove("cheia"); await suprema(palco, H[e.de], e.nome, e.t === "cura" || e.t === "buff" || e.t === "escudo"); }
+  if (e.sup && H[e.de]) { H[e.de].en.parentNode.classList.remove("cheia"); await suprema(palco, H[e.de], e.nome, e.t === "cura" || e.t === "buff" || e.t === "escudo");
+    const hs = H[e.de], gs = e.golpes || (e.alvo ? [{ alvo: e.alvo, dano: e.dano, crit: e.crit, hp: e.hp, st: e.st, dreno: e.dreno, hpDe: e.hpDe }] : []);
+    if (e.t === "escudo" || e.t === "buff") Object.values(H).forEach((a) => a.hp > 0 && numero(palco, xPes(a.el) - 14, POS[a.pos][1] + ALTURA, e.t === "escudo" ? "🛡️" : "⬆️ ATQ", "cura"));
+    for (const g of gs) { const mob = M[g.alvo]; if (!mob) continue;
+      mob.el.classList.remove("apanha"); void mob.el.offsetWidth; mob.el.classList.add("apanha");
+      const mx = mob.el.offsetLeft + mob.el.offsetWidth / 2 - 30, my = 120 + (mob.el.offsetTop < 200 ? 40 : 0);
+      numero(palco, mx, my, "💥" + g.dano, "crit sup"); setVida(mob, g.hp);
+      if (g.st) numero(palco, mx + 10, my - 26, ST_TXT[g.st].split(" ")[0], "dano");
+      if (g.dreno) { setVida(hs, g.hpDe); numero(palco, xPes(hs.el) - 14, POS[hs.pos][1] + ALTURA, "+" + g.dreno, "cura"); } }
+    if (gs.length) { await espera(500); return; }
+  }
   const h = H[e.de], m = M[e.de];
   if (m) {   // inimigo ataca
     const alvo = H[e.alvo]; if (!alvo) return;
@@ -291,10 +303,10 @@ async function loop(estado) {
     palco.querySelectorAll(".heroi,.mob,.num,.tiro,.impacto,.efeito,.epico").forEach((x) => x.remove());
     if (!herois) herois = await montarHerois(estado);
     const H = {};
-    for (const h of herois) { const s = r.herois.find((x) => x.pos === h.pos); if (!s) continue; h.hp = h.hpMax = s.hp; h.sup = s.sup; desenharHeroi(h, palco); H["h" + h.pos] = h; }
+    for (const h of herois) { const s = r.herois.find((x) => x.pos === h.pos); if (!s) continue; h.hp = h.hpMax = s.hp; h.sup = s.sup; h.en0 = s.en || 0; desenharHeroi(h, palco); H["h" + h.pos] = h; }
     $("btlFase").textContent = `Mapa ${r.mapa} · Fase ${r.fase}${r.chefe ? " 👑 CHEFE" : ""}${modoFarm ? " (farm)" : ""}`;
     $("btlInfo").textContent = "Avançando…";
-    await andar(Object.values(H), palco, 1300); if (!rodando) break;
+    await andar(Object.values(H), palco, 700); if (!rodando) break;
     const M = {}; r.inimigos.forEach((m, i) => (M[m.id] = desenharMob(palco, m, i, r.inimigos.length)));
     await espera(60); Object.values(M).forEach((m) => m.el.classList.remove("entra")); await espera(500);
     $("btlInfo").textContent = r.chefe ? "👑 Chefe!" : "⚔️ " + r.inimigos.map((m) => m.nome).join(" · ");
@@ -315,7 +327,7 @@ async function loop(estado) {
       $("btlInfo").textContent = "💀 Derrota… farmando para ficar mais forte";
       if (!modoFarm) { modoFarm = true; vitoriasFarm = 0; }
     }
-    await espera(1400);
+    await espera(600);
   }
 }
 

@@ -9,7 +9,21 @@ const CORPO_A_CORPO = ["guerreiro", "assassino", "guardiao"];
 const COR_EL = { fogo: "#ff7a3d", gelo: "#9fe6ff", vento: "#8ff0b0", terra: "#d9a25e", raio: "#ffe14d", agua: "#4fb0ff", luz: "#fff3b0", trevas: "#b07cff" };
 const VEL = { caminhada: 170, ataque: 170, habilidade: 230, dano: 190 };
 let rodando = false;
-const ST_TXT = { veneno: "☠️ Veneno", atordoado: "💫 Atordoado", fraco: "⬇️ Fraco" };
+const ST_TXT = { veneno: "☠️ Veneno", atordoado: "💫 Atordoado", fraco: "⬇️ Fraco", queimar: "🔥 Queimando", congelado: "❄️ Congelado" };
+// Suprema: tela escurece, nome aparece e um clarão grande cobre o palco
+async function suprema(palco, h, nome, emAliados) {
+  const cor = COR_EL[h.p.elemento] || "#fff";
+  const o = document.createElement("div"); o.className = "supremo"; o.style.setProperty("--cor", cor);
+  o.innerHTML = `<b>✨ ${nome || "Suprema"}</b><small>${h.p.nome}</small>`; palco.append(o);
+  tg?.HapticFeedback?.impactOccurred?.("heavy");
+  const base = `supremas/${h.p.base_id}/`;
+  for (let n = 1; n <= 6; n++) new Image().src = base + n + ".webp";   // pré-carrega durante o nome
+  await espera(800); o.querySelector("b").style.opacity = 0; o.querySelector("small").style.opacity = 0;
+  const fx = document.createElement("img"); fx.className = "supfx"; fx.style.left = emAliados ? "28%" : "70%"; o.append(fx);
+  for (let n = 1; n <= 6; n++) { fx.src = base + n + ".webp"; if (n === 3) tg?.HapticFeedback?.impactOccurred?.("heavy"); await espera(n === 3 ? 260 : 150); }
+  o.classList.add("explode"); await espera(300); o.remove();
+}
+const posDe = (x) => x.img !== undefined && x.slug ? [x.el.offsetLeft + 40, 130] : [xPes(x.el) - 10, POS[x.pos][1] + ALTURA];
 // Monstros: quadros 1=parado, 2..(n-2)=ataque, n-1=dano, n=morte (arquivos com parado em 150px de altura)
 const quadroMob = (m, n) => `monstros/${m.slug}/${n}.webp`;
 function mostrarQuadro(m, n) { m.img.src = quadroMob(m, n); }
@@ -70,6 +84,7 @@ function desenharHeroi(h, palco) {
   if (h.quadros) { const img = document.createElement("img"); el.append(img); h.img = img; }
   else { const b = document.createElement("div"); b.className = "bola"; b.textContent = h.p.nome[0]; b.style.background = COR_EL[h.p.elemento] || "#9b6bff"; el.append(b); h.bola = b; }
   const vida = document.createElement("div"); vida.className = "vida"; vida.innerHTML = "<i></i>"; el.append(vida);
+  if (h.sup) { const en = document.createElement("div"); en.className = "energia"; en.innerHTML = "<i></i>"; el.append(en); h.en = en.firstChild; }
   h.el = el; h.vida = vida.firstChild; palco.append(el);
   quadro(h, "parada", 0);
 }
@@ -219,13 +234,17 @@ async function golpearMob(h, mob, palco, especial, valor, crit) {
 }
 
 async function tocarEvento(e, H, M, palco) {
-  if (e.t === "veneno" || e.t === "preso") {   // status nas heroínas
-    const a = H[e.alvo]; if (!a || a.hp <= 0) return;
-    if (e.t === "preso") { numero(palco, xPes(a.el) - 14, POS[a.pos][1] + ALTURA, "💫", "levou"); await espera(350); return; }
-    numero(palco, xPes(a.el) - 10, POS[a.pos][1] + ALTURA, "☠️-" + e.dano, "levou"); setVida(a, e.hp);
+  if (e.t === "veneno" || e.t === "preso") {   // status (heroínas e monstros)
+    const a = H[e.alvo] || M[e.alvo]; if (!a || a.hp <= 0) return;
+    const [nx, ny] = posDe(a);
+    if (e.t === "preso") { numero(palco, nx - 4, ny, "💫", "levou"); await espera(350); return; }
+    numero(palco, nx, ny, (a.slug ? "🔥-" : "☠️-") + e.dano, a.slug ? "dano" : "levou"); setVida(a, e.hp);
+    if (a.slug) { await espera(300); return; }
     if (e.hp <= 0) { await tocar(a, "morte", 160); a.el.classList.add("caida"); } else await espera(300);
     return;
   }
+  { const q = H[e.de]; if (q?.en && e.en != null) q.en.style.width = e.en + "%"; }
+  if (e.sup && H[e.de]) { H[e.de].en.parentNode.classList.remove("cheia"); await suprema(palco, H[e.de], e.nome, e.t === "cura" || e.t === "buff" || e.t === "escudo"); }
   const h = H[e.de], m = M[e.de];
   if (m) {   // inimigo ataca
     const alvo = H[e.alvo]; if (!alvo) return;
@@ -253,6 +272,8 @@ async function tocarEvento(e, H, M, palco) {
     if (i === 0) await golpearMob(h, mob, palco, especial, g.dano, g.crit);
     else { impacto(palco, mob.el.offsetLeft + 55, 40, COR_EL[h.p.elemento], h.efeitos?.impacto); numero(palco, mob.el.offsetLeft + 40, 130, g.dano, "dano"); }
     setVida(mob, g.hp);
+    if (g.st) numero(palco, mob.el.offsetLeft + 30, 158, ST_TXT[g.st], "dano");
+    if (g.dreno) { setVida(h, g.hpDe); numero(palco, xPes(h.el) - 14, POS[h.pos][1] + ALTURA, "+" + g.dreno, "cura"); }
   }
   parado(h);
 }
@@ -270,7 +291,7 @@ async function loop(estado) {
     palco.querySelectorAll(".heroi,.mob,.num,.tiro,.impacto,.efeito,.epico").forEach((x) => x.remove());
     if (!herois) herois = await montarHerois(estado);
     const H = {};
-    for (const h of herois) { const s = r.herois.find((x) => x.pos === h.pos); if (!s) continue; h.hp = h.hpMax = s.hp; desenharHeroi(h, palco); H["h" + h.pos] = h; }
+    for (const h of herois) { const s = r.herois.find((x) => x.pos === h.pos); if (!s) continue; h.hp = h.hpMax = s.hp; h.sup = s.sup; desenharHeroi(h, palco); H["h" + h.pos] = h; }
     $("btlFase").textContent = `Mapa ${r.mapa} · Fase ${r.fase}${r.chefe ? " 👑 CHEFE" : ""}${modoFarm ? " (farm)" : ""}`;
     $("btlInfo").textContent = "Avançando…";
     await andar(Object.values(H), palco, 1300); if (!rodando) break;

@@ -125,7 +125,9 @@ async function andar(herois, palco, ms) {
 async function atacar(h, mob, m, palco, herois) {
   h.ataques++;
   const especial = h.ataques % 3 === 0, cor = COR_EL[h.p.elemento] || "#fff";
-  const anim = especial ? "habilidade" : "ataque", ms = especial ? VEL.habilidade : VEL.ataque;
+  // os quadros de "habilidade" do GPT vêm com efeito grudado; usamos o ataque + efeito feito no código
+  const anim = "ataque", ms = especial ? VEL.habilidade : VEL.ataque;
+  if (especial) { h.el.classList.add("carrega"); setTimeout(() => h.el.classList.remove("carrega"), 900); }
   const alvoX = m.offsetLeft + 30, meuX = xPes(h.el);
   if (especial && h.p.classe === "curandeiro") {
     await tocar(h, anim, ms, () => {

@@ -277,7 +277,8 @@ async function loop(estado) {
     if (res.venceu) {
       derrotasSeguidas = 0;
       const tx = res.primeira ? `🏆 Vitória! +${res.moedas} 🪙 · +${res.xp} XP` : `Vitória (farm) · +${res.xp} XP`;
-      $("btlInfo").textContent = tx + (res.subiram.length ? " · ⬆️ subiu de nível!" : "");
+      $("btlInfo").textContent = tx + (res.subiram.length ? " · ⬆️ subiu de nível!" : "") + textoDrops(res.drops);
+      if (temDrops(res.drops)) window.rpgAtualizar?.();
       $("btlAbates").textContent = Number($("btlAbates").textContent) + r.inimigos.length;
       $("btlMoedas").textContent = Number($("btlMoedas").textContent) + res.moedas;
       if (modoFarm && ++vitoriasFarm >= 5) { modoFarm = false; vitoriasFarm = 0; }   // tenta avançar de novo
@@ -291,17 +292,26 @@ async function loop(estado) {
   }
 }
 
+// Fase 5: resumo curto dos drops (equipamentos e fragmentos)
+const temDrops = (d) => !!d && ((d.equips || []).length + (d.fragmentos || []).length) > 0;
+function textoDrops(d) {
+  if (!temDrops(d)) return "";
+  const eq = (d.equips || []).map((e) => e.vendido ? `${e.nome} (vendido +${e.moedas}🪙)` : `🎒 ${e.nome}`);
+  const fr = (d.fragmentos || []).map((f) => f.liberou ? `🎉 ${f.nome} liberada!` : `🧩 ${f.nome} +${f.ganhou}`);
+  return " · " + [...eq, ...fr].join(" · ");
+}
+
 async function atualizarColeta() {
   try {
     const r = await api("farm_estado"); const c = r.coleta;
     const hh = Math.floor(c.minutos / 60), mm = c.minutos % 60;
-    $("btlColeta").textContent = c.moedas > 0 ? `🎁 Coletar farm: +${c.moedas} 🪙 · +${c.xp} XP (${hh}h${String(mm).padStart(2, "0")})` : "🎁 Farm offline acumulando… (vença a fase 1-1)";
+    $("btlColeta").textContent = c.moedas > 0 ? `🎁 Coletar farm: +${c.moedas} 🪙 · +${c.xp} XP${c.sorteios ? ` · 🎲${c.sorteios}` : ""} (${hh}h${String(mm).padStart(2, "0")})` : "🎁 Farm offline acumulando… (vença a fase 1-1)";
     $("btlColeta").disabled = !(c.moedas > 0);
   } catch { /* ignora */ }
 }
 $("btlColeta").onclick = async () => {
   $("btlColeta").disabled = true;
-  try { const r = await api("coletar"); const c = r.coleta; if (c.coletado) { $("btlInfo").textContent = `🎁 Coletado: +${c.moedas} 🪙 · +${c.xp} XP`; tg?.HapticFeedback?.notificationOccurred("success"); window.rpgAtualizar?.(); } }
+  try { const r = await api("coletar"); const c = r.coleta; if (c.coletado) { $("btlInfo").textContent = `🎁 Coletado: +${c.moedas} 🪙 · +${c.xp} XP` + textoDrops(c.drops); tg?.HapticFeedback?.notificationOccurred("success"); window.rpgAtualizar?.(); } }
   catch { /* ignora */ }
   atualizarColeta();
 };

@@ -123,6 +123,20 @@
        background:radial-gradient(circle,var(--ec) 0%,#1a1530 80%);border:2px solid var(--rc);overflow:hidden;position:relative}
   .esc .mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .esc small{color:var(--sub);display:block;font-size:11px}
+  /* Fase 5: itens, estrelas, loja */
+  .estrelas{color:var(--ouro);letter-spacing:1px;font-size:14px}
+  .eslots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+  .eslot{border:1px dashed var(--borda);border-radius:14px;padding:8px 6px;text-align:center;cursor:pointer;background:rgba(255,255,255,.03);min-height:74px}
+  .eslot.cheio{border-style:solid;border-color:var(--rc,#888);box-shadow:inset 0 0 14px color-mix(in srgb,var(--rc,#888) 25%,transparent)}
+  .eslot .ic{font-size:24px}.eslot b{display:block;font-size:11px;margin-top:2px}.eslot small{display:block;color:var(--sub);font-size:10px}
+  .itens{display:flex;flex-direction:column;gap:8px}
+  .item{display:flex;gap:10px;align-items:center;padding:8px;border-radius:14px;border:1px solid var(--borda);border-left:4px solid var(--rc,#888);background:var(--card);cursor:pointer}
+  .item .ic{font-size:26px;width:40px;text-align:center;flex:none}.item small{color:var(--sub);display:block;font-size:11px}
+  .item.sel{outline:2px solid var(--ouro)}
+  .barra-frag{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:4px}.barra-frag i{display:block;height:100%;background:linear-gradient(90deg,#9b6bff,#ff5fa2)}
+  .oferta{display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;border:1px solid var(--borda);background:var(--card)}
+  .oferta .botao{width:auto;padding:8px 12px;margin:0;font-size:13px}
+  .drops{margin-top:6px;font-size:12px;color:var(--sub);text-align:center}
   .toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-bot));transform:translateX(-50%);z-index:40;background:#2a2050;border:1px solid var(--borda);
        padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 
@@ -225,6 +239,25 @@
     <div class="cartas" id="cartas"></div>
    </div>
 
+   <div id="abaItens" class="aba esconder">
+    <section class="card">
+      <h2>🎒 Equipamentos <span class="ao-vivo" id="qtdItens"></span></h2>
+      <div class="filtros">
+        <select id="fSlot"><option value="">Todos slots</option><option value="arma">🗡️ Arma</option><option value="armadura">🛡️ Armadura</option><option value="acessorio">💍 Acessório</option></select>
+        <select id="fRarItem"><option value="">Todas raridades</option></select>
+        <button class="botao sec" id="btVenderVarios" style="width:auto;margin:0;padding:8px 10px;font-size:12px">💰 Vender vários</button>
+      </div>
+    </section>
+    <div class="aviso esconder" id="barraVenda"></div>
+    <div class="itens" id="listaItens"></div>
+    <section class="card"><h2>🧩 Fragmentos</h2><div class="itens" id="listaFrag"></div></section>
+   </div>
+
+   <div id="abaLoja" class="aba esconder">
+    <section class="card"><h2>🎁 Baús de equipamento</h2><div class="itens" id="lojaBaus"></div></section>
+    <section class="card"><h2>🧩 Fragmentos do dia <span class="ao-vivo" id="lojaDia"></span></h2><div class="itens" id="lojaFrag"></div></section>
+   </div>
+
    <div id="abaEquipe" class="aba esconder">
     <section class="card">
       <div class="slots" id="slots"></div>
@@ -247,6 +280,8 @@
   <button data-aba="abaPerfil" class="on"><span>👤</span>Perfil</button>
   <button data-aba="abaPersonagens"><span>🎴</span>Personagens</button>
   <button data-aba="abaEquipe"><span>⚔️</span>Equipe</button>
+  <button data-aba="abaItens"><span>🎒</span>Itens</button>
+  <button data-aba="abaLoja"><span>🏪</span>Loja</button>
 </nav>
 <div id="modal"></div>
 

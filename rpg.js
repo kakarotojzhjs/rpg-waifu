@@ -10,7 +10,15 @@ const NOME_LINHA = { frente: "FRENTE", meio: "MEIO", tras: "TRÁS" };
 const ERROS = {
   personagem_repetido: "Esse personagem já está na equipe.", personagem_nao_disponivel: "Personagem indisponível (anunciado ou não é seu).",
   equipe_vazia: "Coloque pelo menos 1 personagem.", posicao_invalida: "Posição inválida.", slot_invalido: "Equipe inválida.",
+  saldo_insuficiente: "NekoCoins insuficientes.", nivel_max: "Item já está no nível máximo.", item_invalido: "Item inválido.",
+  personagem_invalido: "Personagem inválida.", nada_vendido: "Nada para vender (itens equipados ou 🔒 não são vendidos).",
+  fragmentos_insuficientes: "Fragmentos insuficientes.", estrela_max: "Já está com estrelas no máximo.", limite_diario: "Limite de hoje atingido.",
+  fora_da_loja: "Essa oferta mudou. Atualize a loja.", inventario_cheio: "Inventário cheio. Venda alguns itens.", qtd_invalida: "Quantidade inválida.",
 };
+const SLOTS = { arma: { ic: "🗡️", nome: "Arma" }, armadura: { ic: "🛡️", nome: "Armadura" }, acessorio: { ic: "💍", nome: "Acessório" } };
+const estrelas = (n, max = 5) => "★".repeat(n) + "☆".repeat(Math.max(0, max - n));
+const txtAtr = (a) => Object.entries(a || {}).map(([k, v]) => k === "crit_taxa" || k === "crit_dano" ? `+${Math.round(v * 1000) / 10}% ${nomeAtr(k)}` : `+${fmt(v)} ${nomeAtr(k)}`).join(" · ");
+const erroMsg = (e) => ERROS[e?.message] || "Não deu certo. Tente de novo.";
 
 let dados = null, pers = [], forms = [], slotAtual = 1, rascunho = null, sujo = false, abaAtual = "abaPerfil";
 
@@ -61,7 +69,7 @@ function renderCartas() {
     const r = rar(p.raridade);
     return `<div class="carta ${esc(p.raridade)}" style="--rc:${r.cor}" data-id="${p.id}">${arte(p)}
       <span class="selo">${esc(r.nome)}</span>
-      <div class="info"><b>${esc(p.nome)}</b><small>Nv ${p.nivel} · ⚡ ${fmt(p.poder)}${p.bloqueado ? " · 🔒" : ""}</small></div></div>`;
+      <div class="info"><b>${esc(p.nome)}</b><small>Nv ${p.nivel} · ⚡ ${fmt(p.poder)}${p.bloqueado ? " · 🔒" : ""}</small>${p.estrelas ? `<small class="estrelas">${"★".repeat(p.estrelas)}</small>` : ""}</div></div>`;
   }).join("");
   box.querySelectorAll(".carta").forEach((el) => el.onclick = () => detalhe(pers.find((p) => p.id == el.dataset.id)));
 }
@@ -88,8 +96,17 @@ function detalhe(p) {
       <div class="carta" style="--rc:${r.cor};width:110px;flex:none;cursor:default">${arte(p)}</div>
       <div><div class="nome">${esc(p.nome)}</div><div style="color:var(--sub);font-size:13px">${esc(p.titulo)}</div>
         <div class="bonus"><span style="border-color:${r.cor}">${esc(r.nome)}</span><span>${e.emoji} ${esc(e.nome)}</span><span>${c.emoji} ${esc(c.nome)}</span></div>
-        <div style="margin-top:8px;font-weight:800">Nv ${p.nivel} · ⚡ ${fmt(p.poder)}</div></div>
+        <div style="margin-top:8px;font-weight:800">Nv ${p.nivel} · ⚡ ${fmt(p.poder)}</div>
+        <div class="estrelas">${estrelas(p.estrelas || 0, p.estrelas_max || 5)}</div></div>
     </div>
+    <div class="eslots">${Object.entries(SLOTS).map(([k, s]) => {
+      const e = (p.equips || []).find((x) => x.slot === k);
+      return e ? `<div class="eslot cheio" data-slot="${k}" style="--rc:${rar(e.raridade).cor}"><div class="ic">${s.ic}</div><b>${esc(e.nome)} +${e.nivel}</b><small>${esc(txtAtr(e.atributos))}</small></div>`
+        : `<div class="eslot" data-slot="${k}"><div class="ic" style="opacity:.4">${s.ic}</div><b>${s.nome}</b><small>vazio — toque</small></div>`;
+    }).join("")}</div>
+    <div class="hab"><b>🧩 Fragmentos: ${fmt(p.fragmentos || 0)}${p.custo_estrela ? ` / ${p.custo_estrela}` : ""}</b>
+      <small style="float:right;color:var(--sub)">${p.custo_estrela ? "+1 ★ = +10% atributos" : "Estrelas no máximo"}</small>
+      ${p.custo_estrela ? `<button class="botao" id="btEstrela" style="margin-top:8px" ${(p.fragmentos || 0) < p.custo_estrela ? "disabled" : ""}>⭐ Subir estrela (${p.custo_estrela} 🧩)</button>` : ""}</div>
     <p style="color:var(--sub);font-size:13px;margin-top:10px">${esc(c.papel)} Melhor posição: <b>${NOME_LINHA[c.linha] || "-"}</b>.</p>
     <div class="tabela">
       <div><small>❤️ VIDA</small><b>${fmt(a.hp)}</b></div><div><small>⚔️ ATQ</small><b>${fmt(a.atk)}</b></div><div><small>🛡️ DEF</small><b>${fmt(a.def)}</b></div>
@@ -99,6 +116,43 @@ function detalhe(p) {
     ${hab(p.habilidade, d.habilidade)}${hab(p.passiva, d.passiva)}${hab(p.suprema, d.suprema, "sup")}
     <button class="botao sec" style="margin-top:14px" id="fecharFolha">Fechar</button>`);
   $("fecharFolha").onclick = fechar;
+  $("modal").querySelectorAll(".eslot").forEach((el) => el.onclick = () => escolherEquip(p, el.dataset.slot));
+  if ($("btEstrela")) $("btEstrela").onclick = async () => {
+    $("btEstrela").disabled = true;
+    try { const r = await api("subir_estrela", { personagem: p.id }); toast(`⭐ ${p.nome} agora tem ${r.estrelas} estrela(s)!`);
+      tg?.HapticFeedback?.notificationOccurred("success"); await reabrirFicha(p.id); }
+    catch (e) { toast(erroMsg(e)); $("btEstrela").disabled = false; }
+  };
+}
+
+async function reabrirFicha(id) {
+  const r = await api("personagens"); pers = r.personagens || [];
+  if (abaAtual === "abaPersonagens") renderCartas();
+  const p = pers.find((x) => x.id === id); if (p) detalhe(p); else fechar();
+}
+
+async function escolherEquip(p, slot) {
+  let inv;
+  try { inv = await api("inventario"); } catch { return toast("Não foi possível carregar os itens."); }
+  const atual = (p.equips || []).find((x) => x.slot === slot);
+  const lista = inv.equips.filter((e) => e.slot === slot && e.id !== atual?.id)
+    .sort((a, b) => rar(b.raridade).ordem - rar(a.raridade).ordem || b.nivel - a.nivel);
+  const f = folha(`<h2>${SLOTS[slot].ic} ${SLOTS[slot].nome} de ${esc(p.nome)}</h2>
+    <div class="itens">
+      ${atual ? `<div class="item" data-id="" style="--rc:#555"><div class="ic">🗑️</div><div><b>Tirar ${esc(atual.nome)}</b></div></div>` : ""}
+      ${lista.length ? lista.map((e) => `<div class="item" data-id="${e.id}" style="--rc:${rar(e.raridade).cor}"><div class="ic">${SLOTS[e.slot].ic}</div>
+        <div style="flex:1"><b>${esc(e.nome)} +${e.nivel}</b><small>${esc(rar(e.raridade).nome)} · ${esc(txtAtr(e.atributos))}</small>
+        ${e.personagem_nome ? `<small>⚠️ está com ${esc(e.personagem_nome)} (vai trocar)</small>` : ""}</div></div>`).join("")
+        : `<div class="vazio">Nenhum item desse tipo. Ganhe vencendo batalhas ou na 🏪 Loja.</div>`}
+    </div><button class="botao sec" style="margin-top:12px" id="voltarFicha">Voltar</button>`);
+  $("voltarFicha").onclick = () => detalhe(p);
+  f.querySelectorAll(".item").forEach((el) => el.onclick = async () => {
+    const id = el.dataset.id;
+    try {
+      await api("equipar", id ? { equip: Number(id), personagem: p.id } : { equip: atual.id, personagem: null });
+      tg?.HapticFeedback?.selectionChanged(); await reabrirFicha(p.id);
+    } catch (e) { toast(erroMsg(e)); }
+  });
 }
 
 // ---------- Equipe ----------
@@ -211,11 +265,13 @@ async function abrirAba(id) {
   if (abaAtual === "abaEquipe" && id !== "abaEquipe" && sujo && !confirm("Sair sem salvar a equipe?")) return;
   abaAtual = id;
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.aba === id));
-  for (const a of ["abaPerfil", "abaPersonagens", "abaEquipe"]) $(a).classList.toggle("esconder", a !== id);
+  for (const a of ["abaPerfil", "abaPersonagens", "abaEquipe", "abaItens", "abaLoja"]) $(a).classList.toggle("esconder", a !== id);
   window.scrollTo({ top: 0 });
   try {
     if (id === "abaPersonagens") await carregarPersonagens();
     if (id === "abaEquipe") await carregarFormacoes();
+    if (id === "abaItens") await carregarItens();
+    if (id === "abaLoja") await carregarLoja();
   } catch { toast("Não foi possível carregar. Verifique sua internet."); }
 }
 document.querySelectorAll(".nav button").forEach((b) => b.onclick = () => abrirAba(b.dataset.aba));
@@ -224,4 +280,111 @@ document.querySelectorAll(".nav button").forEach((b) => b.onclick = () => abrirA
 window.rpgAtualizar = () => {
   if (abaAtual === "abaPersonagens") carregarPersonagens().catch(() => {});
   if (abaAtual === "abaEquipe" && !sujo) carregarFormacoes(true).catch(() => {});
+  if (abaAtual === "abaItens" && !modoVenda) carregarItens().catch(() => {});
 };
+
+// ---------- 🎒 Itens (Fase 5) ----------
+let inv = null, modoVenda = false, selVenda = new Set();
+async function carregarItens() {
+  await garantirDados();
+  if (!$("fRarItem").options[1]) {
+    dados.raridades.forEach((r) => $("fRarItem").insertAdjacentHTML("beforeend", `<option value="${esc(r.chave)}">${esc(r.nome)}</option>`));
+    $("fSlot").onchange = $("fRarItem").onchange = renderItens;
+  }
+  inv = await api("inventario");
+  renderItens();
+}
+
+function renderItens() {
+  const fs = $("fSlot").value, fr = $("fRarItem").value;
+  const lista = inv.equips.filter((e) => (!fs || e.slot === fs) && (!fr || e.raridade === fr))
+    .sort((a, b) => rar(b.raridade).ordem - rar(a.raridade).ordem || b.nivel - a.nivel);
+  $("qtdItens").textContent = `${inv.equips.length}/${inv.max_inventario}`;
+  $("listaItens").innerHTML = lista.length ? lista.map((e) => `<div class="item ${selVenda.has(e.id) ? "sel" : ""}" data-id="${e.id}" style="--rc:${rar(e.raridade).cor}">
+      <div class="ic">${SLOTS[e.slot].ic}</div><div style="flex:1"><b>${esc(e.nome)} +${e.nivel}</b> ${e.bloqueado ? "🔒" : ""}
+      <small>${esc(rar(e.raridade).nome)} · ${esc(txtAtr(e.atributos))}</small>${e.personagem_nome ? `<small>👤 ${esc(e.personagem_nome)}</small>` : ""}</div>
+      <small style="text-align:right">💰 ${fmt(e.venda)}</small></div>`).join("")
+    : `<div class="card vazio">Nenhum equipamento. Vença batalhas ou abra baús na 🏪 Loja.</div>`;
+  $("listaItens").querySelectorAll(".item").forEach((el) => el.onclick = () => {
+    const e = inv.equips.find((x) => x.id == el.dataset.id);
+    if (!modoVenda) return fichaItem(e);
+    if (e.personagem_id || e.bloqueado) return toast("Itens equipados ou 🔒 não podem ser vendidos.");
+    selVenda.has(e.id) ? selVenda.delete(e.id) : selVenda.add(e.id);
+    renderItens();
+  });
+  const total = inv.equips.filter((e) => selVenda.has(e.id)).reduce((t, e) => t + e.venda, 0);
+  $("barraVenda").classList.toggle("esconder", !modoVenda);
+  $("barraVenda").innerHTML = `Toque nos itens para marcar · ${selVenda.size} item(ns) = 💰 ${fmt(total)}
+    <button class="botao" id="btConfVenda" style="margin-top:8px" ${selVenda.size ? "" : "disabled"}>Vender marcados</button>`;
+  $("btVenderVarios").textContent = modoVenda ? "✖ Cancelar" : "💰 Vender vários";
+  if ($("btConfVenda")) $("btConfVenda").onclick = () => vender([...selVenda]);
+  $("listaFrag").innerHTML = inv.fragmentos.length ? inv.fragmentos.sort((a, b) => rar(b.raridade).ordem - rar(a.raridade).ordem).map((f) => {
+    const pct = f.tem ? 100 : Math.min(100, Math.round(f.qtd / f.liberar * 100));
+    return `<div class="item" style="--rc:${rar(f.raridade).cor};cursor:default"><div class="ic">🧩</div><div style="flex:1"><b>${esc(f.nome)}</b>
+      <small>${esc(rar(f.raridade).nome)} · ${f.tem ? `${fmt(f.qtd)} para subir estrelas` : `${fmt(f.qtd)}/${f.liberar} para liberar`}</small>
+      ${f.tem ? "" : `<div class="barra-frag"><i style="width:${pct}%"></i></div>`}</div></div>`;
+  }).join("") : `<div class="vazio">Sem fragmentos ainda. Chefes (fase 15) sempre dão fragmentos.</div>`;
+}
+$("btVenderVarios").onclick = () => { modoVenda = !modoVenda; selVenda.clear(); renderItens(); };
+
+async function vender(ids) {
+  if (!ids.length) return;
+  if (!confirm(`Vender ${ids.length} item(ns)? Não dá para desfazer.`)) return;
+  try { const r = await api("vender_equip", { ids }); toast(`💰 Vendido: +${fmt(r.moedas)} NekoCoins`); tg?.HapticFeedback?.notificationOccurred("success"); }
+  catch (e) { toast(erroMsg(e)); }
+  modoVenda = false; selVenda.clear(); fechar(); await carregarItens();
+}
+
+function fichaItem(e) {
+  const r = rar(e.raridade);
+  folha(`<div style="display:flex;gap:12px;align-items:center"><div class="eslot cheio" style="--rc:${r.cor};width:84px;cursor:default"><div class="ic">${SLOTS[e.slot].ic}</div><b>+${e.nivel}</b></div>
+      <div><div class="nome">${esc(e.nome)}</div><div class="bonus"><span style="border-color:${r.cor}">${esc(r.nome)}</span><span>${SLOTS[e.slot].nome}</span></div></div></div>
+    <p style="margin-top:10px">${esc(txtAtr(e.atributos))}</p>
+    <p style="color:var(--sub);font-size:13px">Nível ${e.nivel}/${inv.nivel_max} · cada nível +10% · ${e.personagem_nome ? `com 👤 ${esc(e.personagem_nome)}` : "não equipado"}</p>
+    ${e.custo_melhorar != null ? `<button class="botao" id="btMelhorar">⬆️ Melhorar para +${e.nivel + 1} (🪙 ${fmt(e.custo_melhorar)})</button>` : `<div class="aviso">Nível máximo</div>`}
+    <div class="acoes" style="margin-top:8px">
+      <button class="botao sec" id="btBloq">${e.bloqueado ? "🔓 Desbloquear" : "🔒 Bloquear"}</button>
+      <button class="botao sec" id="btVender" ${e.personagem_id || e.bloqueado ? "disabled" : ""}>💰 Vender (${fmt(e.venda)})</button>
+    </div>
+    ${e.personagem_id ? `<button class="botao sec" id="btTirar" style="margin-top:8px">Tirar de ${esc(e.personagem_nome || "personagem")}</button>` : ""}
+    <button class="botao sec" style="margin-top:8px" id="fecharFolha">Fechar</button>`);
+  $("fecharFolha").onclick = fechar;
+  const depois = async (id) => { await carregarItens(); const n = inv.equips.find((x) => x.id === id); n ? fichaItem(n) : fechar(); };
+  if ($("btMelhorar")) $("btMelhorar").onclick = async () => {
+    $("btMelhorar").disabled = true;
+    try { const r = await api("melhorar_equip", { equip: e.id }); toast(`⬆️ ${e.nome} +${r.nivel}!`); tg?.HapticFeedback?.notificationOccurred("success"); await depois(e.id); }
+    catch (er) { toast(erroMsg(er)); $("btMelhorar").disabled = false; }
+  };
+  $("btBloq").onclick = async () => { try { await api("bloquear_equip", { equip: e.id }); await depois(e.id); } catch (er) { toast(erroMsg(er)); } };
+  $("btVender").onclick = () => vender([e.id]);
+  if ($("btTirar")) $("btTirar").onclick = async () => { try { await api("equipar", { equip: e.id, personagem: null }); await depois(e.id); } catch (er) { toast(erroMsg(er)); } };
+}
+
+// ---------- 🏪 Loja (Fase 5) ----------
+async function carregarLoja() {
+  await garantirDados();
+  const l = await api("loja");
+  $("lojaDia").textContent = "muda todo dia";
+  $("lojaBaus").innerHTML = Object.entries(l.baus).map(([k, b]) => `<div class="oferta"><div class="ic" style="font-size:30px">🎁</div>
+    <div style="flex:1"><b>${esc(b.nome)}</b><small style="display:block;color:var(--sub)">1 equipamento aleatório · mínimo ${esc(rar(dados.raridades.find((r) => r.ordem === b.min)?.chave).nome)}</small></div>
+    <button class="botao" data-item="${k}" data-qtd="1">🪙 ${fmt(b.preco)}</button></div>`).join("");
+  $("lojaFrag").innerHTML = l.fragmentos.map((f) => {
+    const r = rar(f.raridade), meu = l.meus_frag[f.base_id] || 0, resta = f.limite - f.comprados;
+    const img = f.imagem_url ? `<img src="${esc(f.imagem_url.replace(/carta\.webp$/, "icone.webp"))}" alt="">` : esc(f.nome[0]);
+    return `<div class="oferta" style="border-left:4px solid ${r.cor}"><div class="esc" style="padding:0;border:0;background:none;cursor:default"><div class="mini" style="--ec:#333;--rc:${r.cor}">${img}</div></div>
+      <div style="flex:1"><b>🧩 ${esc(f.nome)}</b><small style="display:block;color:var(--sub)">${esc(r.nome)} · você tem ${fmt(meu)} · hoje: ${f.comprados}/${f.limite}</small></div>
+      <button class="botao" data-item="${esc(f.item)}" data-qtd="1" ${resta > 0 ? "" : "disabled"}>🪙 ${fmt(f.preco)}</button></div>`;
+  }).join("");
+  document.querySelectorAll("#abaLoja button[data-item]").forEach((b) => b.onclick = () => comprar(b));
+}
+
+async function comprar(b) {
+  b.disabled = true;
+  try {
+    const r = await api("loja_comprar", { item: b.dataset.item, qtd: Number(b.dataset.qtd) });
+    if (r.equips) toast("🎁 Você ganhou: " + r.equips.map((e) => `${e.nome} (${rar(e.raridade).nome})`).join(", "));
+    else if (r.fragmento) toast(r.fragmento.liberou ? `🎉 ${r.fragmento.nome} liberada!` : `🧩 ${r.fragmento.nome}: ${r.fragmento.qtd} fragmentos`);
+    tg?.HapticFeedback?.notificationOccurred("success");
+  } catch (e) { toast(erroMsg(e)); }
+  await carregarLoja();
+}

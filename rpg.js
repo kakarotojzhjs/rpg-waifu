@@ -1,3 +1,4 @@
+import { abrirBatalha } from "./batalha.js";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -199,6 +200,11 @@ async function salvar(ativar) {
 }
 $("btSalvar").onclick = () => salvar(false);
 $("btAtivar").onclick = () => salvar(true);
+$("btBatalha").onclick = () => {
+  if (sujo) return toast("Salve a equipe antes de ver a batalha.");
+  if (!forms.some((f) => f.ativa)) return toast("Toque em ⭐ Usar esta equipe primeiro.");
+  abrirBatalha({ pers, forms });
+};
 
 // ---------- Abas ----------
 async function abrirAba(id) {

@@ -1,4 +1,4 @@
-import { abrirBatalha } from "./batalha.js?v=20";
+import { abrirBatalha } from "./batalha.js?v=21";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -278,6 +278,7 @@ async function abrirAba(id) {
   for (const a of ["abaPerfil", "abaPersonagens", "abaEquipe", "abaAlbum", "abaItens", "abaArena", "abaLoja", "abaAdmin"]) $(a).classList.toggle("esconder", a !== id);
   window.scrollTo({ top: 0 });
   try {
+    if (id === "abaPerfil") await carregarMissoes();
     if (id === "abaPersonagens") await carregarPersonagens();
     if (id === "abaEquipe") await carregarFormacoes();
     if (id === "abaItens") await carregarItens();
@@ -295,7 +296,28 @@ window.rpgAtualizar = () => {
   if (abaAtual === "abaEquipe" && !sujo) carregarFormacoes(true).catch(() => {});
   if (abaAtual === "abaItens" && !modoVenda) carregarItens().catch(() => {});
   if (abaAtual === "abaAlbum") carregarAlbum().catch(() => {});
+  if (abaAtual === "abaPerfil") carregarMissoes().catch(() => {});
 };
+
+// ---------- 📋 Missões diárias (F10) ----------
+async function carregarMissoes() {
+  const d = await api("missoes"), el = $("missoes");
+  const todas = d.missoes.every((m) => m.resgatada);
+  el.innerHTML = `<h2>📋 Missões diárias <span class="ao-vivo">${d.missoes.filter((m) => m.resgatada).length}/${d.missoes.length}</span></h2>` +
+    d.missoes.map((m) => `<div class="mis"><div class="txt"><b>${esc(m.nome)}</b><br><small>${m.qtd}/${m.meta} · 🪙 ${m.moedas}</small>
+      <div class="barra-frag"><i style="width:${Math.round(m.qtd / m.meta * 100)}%"></i></div></div>
+      <button data-m="${esc(m.chave)}" ${m.resgatada || m.qtd < m.meta ? "disabled" : ""}>${m.resgatada ? "✔" : "Pegar"}</button></div>`).join("") +
+    `<div class="mis"><div class="txt"><b>🎁 Completar todas</b><br><small>🪙 ${d.bonus_todas}</small></div>
+      <button data-m="_todas" ${d.bonus_resgatado || !todas ? "disabled" : ""}>${d.bonus_resgatado ? "✔" : "Pegar"}</button></div>
+    <small style="color:var(--sub)">Renova todo dia à meia-noite (horário de Brasília).</small>`;
+  el.querySelectorAll("button[data-m]").forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await api("missao_resgatar", { chave: b.dataset.m }); toast(`🪙 +${r.moedas} moedas!`); tg?.HapticFeedback?.notificationOccurred?.("success"); }
+    catch { toast("Ainda não dá para pegar."); }
+    carregarMissoes().catch(() => {});
+  });
+}
+carregarMissoes().catch(() => {});
 
 // ---------- 🎒 Itens (Fase 5) ----------
 let inv = null, modoVenda = false, selVenda = new Set();

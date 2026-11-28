@@ -217,6 +217,9 @@
   @keyframes sobe{to{transform:translateY(-60px);opacity:0}}
   .btl-info{text-align:center;color:var(--sub);font-weight:700;padding:6px}
   .btl-nota{text-align:center;color:var(--sub);font-size:11px;padding:0 20px}
+  .mis{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--borda)}.mis:last-of-type{border-bottom:0}
+  .mis .txt{flex:1;min-width:0}.mis small{color:var(--sub)}.mis button{flex:none;padding:7px 12px;border-radius:12px;border:0;font-weight:800;color:#fff;background:linear-gradient(90deg,#9b6bff,#ff5fa2)}
+  .mis button:disabled{background:rgba(255,255,255,.1);color:var(--sub)}
 </style>
 </head>
 <body>
@@ -248,6 +251,8 @@
       <div class="stat moedas"><div class="rot">💰 NekoCoins</div><div class="val" id="moedas">0</div></div>
       <div class="stat"><div class="rot">📚 Waifus no álbum</div><div class="val" id="colecao">0</div></div>
     </section>
+
+    <section class="card" id="missoes"><h2>📋 Missões diárias</h2><div class="vazio">Carregando…</div></section>
 
     <section class="card">
       <h2>📜 Últimas movimentações <span class="ao-vivo" id="aoVivo"><i></i>ao vivo</span></h2>
@@ -490,6 +495,6 @@
   <button class="botao" id="btlColeta" style="margin:8px 14px;width:calc(100% - 28px)" disabled>🎁 Farm offline…</button>
   <div class="btl-nota">Batalha de verdade: a equipe em uso avança sozinha. A cada 15 fases vem um chefe. Fechou o jogo? O time continua farmando por até 12h.</div>
 </div>
-<script type="module" src="rpg.js?v=20"></script>
+<script type="module" src="rpg.js?v=21"></script>
 </body>
 </html>

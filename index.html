@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Neko Waifu RPG</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#0f0c1d; --bg2:#1a1530; --card:#221b3d; --borda:#3a2f66; --txt:#f3efff; --sub:#a99fd0;
+    --ouro:#ffcf4a; --roxo:#9b6bff; --rosa:#ff5fa2; --verde:#3ddc84; --verm:#ff5d6c;
+    --safe-top:max(env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px));
+    --safe-bot:max(env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px));
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100%}
+  body{padding:calc(14px + var(--safe-top)) 14px calc(20px + var(--safe-bot));
+       background:radial-gradient(120% 60% at 50% -10%,#3b2475 0%,transparent 60%),var(--bg)}
+  .tela{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .card{background:linear-gradient(160deg,var(--card),var(--bg2));border:1px solid var(--borda);border-radius:18px;padding:16px;
+        box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .topo{display:flex;align-items:center;gap:14px}
+  .avatar{width:64px;height:64px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:28px;font-weight:800;
+          background:linear-gradient(135deg,var(--roxo),var(--rosa));box-shadow:0 0 0 3px rgba(255,255,255,.12),0 0 24px rgba(155,107,255,.55);overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .nome{font-size:20px;font-weight:800;line-height:1.15}
+  .tag{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;
+       background:rgba(155,107,255,.18);color:#d7c8ff;border:1px solid rgba(155,107,255,.35)}
+  .xp{margin-top:14px}
+  .xp .linha{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-bottom:6px}
+  .barra{height:12px;border-radius:99px;background:#140f27;overflow:hidden;border:1px solid var(--borda)}
+  .barra>i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--roxo),var(--rosa));
+           transition:width .8s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 12px rgba(255,95,162,.6)}
+  .grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{padding:14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--borda)}
+  .stat .rot{font-size:12px;color:var(--sub)}
+  .stat .val{font-size:22px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+  .moedas .val{color:var(--ouro);text-shadow:0 0 14px rgba(255,207,74,.35)}
+  .pulso{animation:pulso .9s ease}
+  @keyframes pulso{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}
+  h2{font-size:15px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
+  .ao-vivo{font-size:11px;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:6px}
+  .ao-vivo i{width:8px;height:8px;border-radius:50%;background:#666}
+  .ao-vivo.on i{background:var(--verde);box-shadow:0 0 8px var(--verde)}
+  .mov{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);font-size:14px}
+  .mov:first-of-type{border-top:0}
+  .mov small{display:block;color:var(--sub);font-size:11px;margin-top:2px}
+  .mais{color:var(--verde);font-weight:800}.menos{color:var(--verm);font-weight:800}
+  .vazio,.erro{color:var(--sub);font-size:14px;text-align:center;padding:12px}
+  .erro{color:#ffb3bb}
+  .carregando{display:grid;place-items:center;min-height:60vh;gap:14px;color:var(--sub)}
+  .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.1);border-top-color:var(--rosa);animation:g 1s linear infinite}
+  @keyframes g{to{transform:rotate(360deg)}}
+  .esconder{display:none!important}
+  .botao{margin-top:12px;width:100%;padding:12px;border:0;border-radius:14px;font-weight:800;font-size:15px;color:#fff;
+         background:linear-gradient(135deg,var(--roxo),var(--rosa));cursor:pointer}
+</style>
+</head>
+<body>
+<div class="tela">
+  <div id="carregando" class="carregando"><div class="spin"></div><div>Entrando no reino…</div></div>
+
+  <div id="falha" class="card esconder">
+    <div class="erro" id="falhaTxt"></div>
+    <button class="botao" id="tentar">Tentar de novo</button>
+  </div>
+
+  <div id="app" class="esconder" style="display:flex;flex-direction:column;gap:14px">
+    <section class="card">
+      <div class="topo">
+        <div class="avatar" id="avatar">?</div>
+        <div>
+          <div class="nome" id="nome">—</div>
+          <div class="tag">✨ Nível <span id="nivel">1</span> · 🏆 #<span id="pos">—</span></div>
+        </div>
+      </div>
+      <div class="xp">
+        <div class="linha"><span>Experiência</span><span id="xpTxt">0/100</span></div>
+        <div class="barra"><i id="xpBarra"></i></div>
+      </div>
+    </section>
+
+    <section class="grade">
+      <div class="stat moedas"><div class="rot">💰 NekoCoins</div><div class="val" id="moedas">0</div></div>
+      <div class="stat"><div class="rot">📚 Waifus no álbum</div><div class="val" id="colecao">0</div></div>
+    </section>
+
+    <section class="card">
+      <h2>📜 Últimas movimentações <span class="ao-vivo" id="aoVivo"><i></i>ao vivo</span></h2>
+      <div id="extrato"><div class="vazio">Carregando…</div></div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+  import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+  const SUPABASE_URL = "https://cuucehayheffbickajsc.supabase.co";
+  const PUBLIC_KEY = "sb_publishable_Ua6whXh_bzGD7Tbs8X_MTw_tM8O6aid"; // chave pública (pode ficar no front)
+  const API = SUPABASE_URL + "/functions/v1/api";
+
+  const tg = window.Telegram?.WebApp;
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+  const MOTIVOS = { bot: "Bot", importacao_sqlite: "Saldo inicial", conta_criada: "Conta criada", app: "Jogo" };
+
+  let canal = null, ultimoSaldo = null, sub = null;
+
+  async function chamar(acao) {
+    const r = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: PUBLIC_KEY },
+      body: JSON.stringify({ acao, initData: tg.initData }),
+    });
+    const j = await r.json().catch(() => ({ ok: false, erro: "rede" }));
+    if (!j.ok) throw new Error(j.erro || "erro");
+    return j;
+  }
+
+  function mostrar(qual) {
+    for (const id of ["carregando", "falha", "app"]) $(id).classList.toggle("esconder", id !== qual);
+  }
+
+  function falhar(msg) {
+    $("falhaTxt").textContent = msg;
+    mostrar("falha");
+  }
+
+  function pintarPerfil(p, foto) {
+    $("nome").textContent = p.nome || "Aventureiro";
+    $("nivel").textContent = p.nivel;
+    $("pos").textContent = p.posicao;
+    const xp = p.xp % 100;
+    $("xpTxt").textContent = `${xp}/100`;
+    requestAnimationFrame(() => ($("xpBarra").style.width = xp + "%"));
+    if (ultimoSaldo !== null && ultimoSaldo !== p.nekocoins) {
+      $("moedas").classList.remove("pulso"); void $("moedas").offsetWidth; $("moedas").classList.add("pulso");
+      tg.HapticFeedback?.notificationOccurred(p.nekocoins > ultimoSaldo ? "success" : "warning");
+    }
+    ultimoSaldo = p.nekocoins;
+    $("moedas").textContent = fmt(p.nekocoins);
+    $("colecao").textContent = fmt(p.colecao_diferentes);
+    const av = $("avatar");
+    if (foto) { av.innerHTML = ""; const img = new Image(); img.src = foto; img.alt = ""; av.append(img); }
+    else av.textContent = (p.nome || "?").trim().charAt(0).toUpperCase();
+  }
+
+  function pintarExtrato(lista) {
+    const box = $("extrato");
+    if (!lista?.length) { box.innerHTML = '<div class="vazio">Nenhuma movimentação ainda.</div>'; return; }
+    box.innerHTML = "";
+    for (const t of lista) {
+      const d = document.createElement("div");
+      d.className = "mov";
+      const quando = new Date(t.criado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      const esq = document.createElement("div");
+      esq.textContent = MOTIVOS[t.motivo] || t.motivo;
+      const sm = document.createElement("small"); sm.textContent = `${quando} · saldo ${fmt(t.saldo_apos)}`; esq.append(sm);
+      const dir = document.createElement("div");
+      dir.className = t.delta >= 0 ? "mais" : "menos";
+      dir.textContent = (t.delta >= 0 ? "+" : "") + fmt(t.delta);
+      d.append(esq, dir); box.append(d);
+    }
+  }
+
+  async function carregar() {
+    const [perfil, extrato] = await Promise.all([chamar("perfil"), chamar("extrato")]);
+    pintarPerfil(perfil.perfil, perfil.foto);
+    pintarExtrato(extrato.extrato);
+    return perfil.perfil;
+  }
+
+  // Tempo real: o banco avisa neste canal secreto quando saldo/coleção mudam (no bot ou no app)
+  function ouvirMudancas() {
+    if (sub || !canal) return;
+    const sb = createClient(SUPABASE_URL, PUBLIC_KEY);
+    let espera = null;
+    sub = sb.channel("sinal-" + canal)
+      .on("postgres_changes", { event: "*", schema: "public", table: "rt_sinal", filter: `canal=eq.${canal}` }, () => {
+        clearTimeout(espera);
+        espera = setTimeout(() => carregar().catch(() => {}), 400); // agrupa várias mudanças seguidas
+      })
+      .subscribe((status) => $("aoVivo").classList.toggle("on", status === "SUBSCRIBED"));
+  }
+
+  async function iniciar() {
+    mostrar("carregando");
+    if (!tg || !tg.initData) return falhar("Abra o jogo pelo bot no Telegram (comando /jogar).");
+    try {
+      const p = await carregar();
+      canal = p.canal;
+      mostrar("app");
+      ouvirMudancas();
+    } catch (e) {
+      const m = String(e.message);
+      falhar(m === "login_invalido" ? "Sessão expirada. Feche e abra o jogo de novo pelo bot."
+           : m === "servidor_sem_token" ? "O servidor do jogo ainda está sendo configurado. Tente mais tarde."
+           : "Não foi possível conectar. Verifique sua internet.");
+    }
+  }
+
+  if (tg) {
+    tg.ready(); tg.expand();
+    tg.setHeaderColor?.("#0f0c1d"); tg.setBackgroundColor?.("#0f0c1d");
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && canal) carregar().catch(() => {}); });
+  }
+  $("tentar").onclick = iniciar;
+  iniciar();
+</script>
+</body>
+</html>

@@ -164,6 +164,7 @@
   .epico.cai{animation:cai 1.1s ease-in forwards}.epico.surge{animation:surge 1.1s ease-out forwards;transform-origin:50% 100%}
   @keyframes cai{0%{transform:translateY(-320px) scale(.8);opacity:1}45%{transform:translateY(0) scale(1)}60%{transform:scale(1.15)}100%{transform:scale(1.2);opacity:0}}
   @keyframes surge{0%{transform:scaleY(0);opacity:0}35%{transform:scaleY(1.1);opacity:1}55%{transform:scaleY(1)}100%{opacity:0}}
+  .btl-fase{text-align:center;font-weight:900;color:var(--ouro);padding:0 0 8px}.mob.chefe svg{width:170px;height:142px}.heroi.caida{opacity:.45}
   @keyframes boom{from{transform:scale(.2);opacity:1}to{transform:scale(1.3);opacity:0}}
   .mob.morre{opacity:0;transform:scale(.4) translateY(30px)}
   @keyframes quica{50%{transform:scaleY(.9) scaleX(1.06) translateY(4px)}}
@@ -237,7 +238,7 @@
       <button class="botao sec" id="btAtivar">⭐ Usar esta equipe</button>
       <button class="botao" id="btSalvar">💾 Salvar</button>
     </div>
-    <button class="botao btl-ver" id="btBatalha">▶ Ver batalha (prévia)</button>
+    <button class="botao btl-ver" id="btBatalha">⚔️ Batalhar / Farmar</button>
    </div>
   </div>
 </div>
@@ -368,10 +369,12 @@
 </script>
 <div class="batalha esconder" id="batalha">
   <div class="btl-topo"><span>⚔️ Batalha automática</span><button id="btlFechar">✕ Sair</button></div>
-  <div class="btl-placar"><div>Monstros derrotados<b id="btlAbates">0</b></div><div>Moedas (prévia)<b id="btlMoedas">0</b></div></div>
+  <div class="btl-fase" id="btlFase">Mapa 1 · Fase 1</div>
+  <div class="btl-placar"><div>Monstros derrotados<b id="btlAbates">0</b></div><div>Moedas ganhas<b id="btlMoedas">0</b></div></div>
   <div class="palco" id="palco"></div>
   <div class="btl-info" id="btlInfo"></div>
-  <div class="btl-nota">Prévia visual com a sua equipe em uso. As moedas aqui não valem; o combate e os drops de verdade chegam nas próximas fases.</div>
+  <button class="botao" id="btlColeta" style="margin:8px 14px;width:calc(100% - 28px)" disabled>🎁 Farm offline…</button>
+  <div class="btl-nota">Batalha de verdade: a equipe em uso avança sozinha. A cada 15 fases vem um chefe. Fechou o jogo? O time continua farmando por até 12h.</div>
 </div>
 <script type="module" src="rpg.js"></script>
 </body>

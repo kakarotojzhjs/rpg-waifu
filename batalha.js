@@ -1,4 +1,4 @@
-// ⚔️ PRÉVIA da batalha automática (só visual, no celular). O combate de verdade (calculado no servidor) é a Fase 4.
+// ⚔️ Batalha automática: o servidor simula e decide; aqui só tocamos a animação dos eventos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -189,56 +189,128 @@ async function atacar(h, mob, m, palco, herois) {
   parado(h);
 }
 
-async function loop(estado) {
-  const palco = $("palco"); palco.querySelectorAll(".heroi,.mob,.num,.tiro,.impacto").forEach((x) => x.remove());
-  $("btlInfo").textContent = "Carregando equipe…";
-  const herois = await montarHerois(estado);
-  if (!herois.length) { $("btlInfo").textContent = "Monte e salve uma equipe primeiro."; return; }
-  herois.forEach((h) => desenharHeroi(h, palco));
-  let abates = 0, moedas = 0, onda = 0;
-  const atkMedio = herois.reduce((s, h) => s + h.p.atributos.atk, 0) / herois.length;
-  const ordem = [...herois].sort((a, b) => b.p.atributos.vel - a.p.atributos.vel);   // mais rápida ataca primeiro
-  while (rodando) {
-    $("btlInfo").textContent = "Avançando…";
-    await andar(herois, palco, 1700); if (!rodando) break;
-    const tipo = MOBS[Math.min(Math.floor(onda / 2), MOBS.length - 1)]; onda++;
-    const mob = { hpMax: Math.round(atkMedio * 7 * tipo.hp), atk: Math.round(atkMedio * 0.45 * tipo.hp) }; mob.hp = mob.hpMax;
-    const m = document.createElement("div"); m.className = "mob entra";
-    m.innerHTML = slimeSVG(tipo.cor) + `<div class="vida mobvida"><i></i></div><small>${tipo.nome}</small>`;
-    palco.append(m); await espera(60); m.classList.remove("entra"); await espera(550);
-    $("btlInfo").textContent = `⚔️ ${tipo.nome}!`;
-    while (mob.hp > 0 && rodando) {
-      for (const h of ordem) {
-        if (mob.hp <= 0 || !rodando) break;
-        await atacar(h, mob, m, palco, herois); await espera(180);
-      }
-      if (mob.hp > 0 && rodando) {   // o slime pula em quem está na frente
-        const alvo = [...herois].sort((a, b) => a.pos - b.pos)[0];
-        const dist = xPes(alvo.el) + 40 - m.offsetLeft;
-        m.style.transition = "transform .3s ease-in"; m.style.transform = `translateX(${dist}px) translateY(-30px)`; await espera(300);
-        m.style.transform = `translateX(${dist}px)`; await espera(120);
-        const dano = Math.round(Math.max(1, mob.atk * (0.85 + Math.random() * 0.3) - alvo.p.atributos.def * 0.3));
-        alvo.hp = Math.max(1, alvo.hp - dano); alvo.vida.style.width = (alvo.hp / alvo.hpMax * 100) + "%";
-        impacto(palco, xPes(alvo.el), POS[alvo.pos][1] + 40, tipo.cor);
-        numero(palco, xPes(alvo.el) - 10, POS[alvo.pos][1] + ALTURA, "-" + dano, "levou");
-        m.style.transition = "transform .35s ease-out"; m.style.transform = "";
-        await tocar(alvo, "dano", VEL.dano); parado(alvo); await espera(200);
-        m.style.transition = "";
-      }
-    }
-    if (!rodando) break;
-    m.classList.add("morre"); abates++;
-    const ganho = 8 + onda * 3; moedas += ganho;
-    numero(palco, m.offsetLeft + 20, 110, `+${ganho} 🪙`, "moeda");
-    $("btlAbates").textContent = abates; $("btlMoedas").textContent = moedas;
-    await espera(800); m.remove();
+const api = (acao, extra) => window.chamarApi(acao, extra);
+const NOME_ERRO = { espere: "", sem_equipe: "Escolha uma equipe em uso primeiro.", estagio_bloqueado: "" };
+let modoFarm = false, derrotasSeguidas = 0, vitoriasFarm = 0;
+
+function desenharMob(palco, m, i, total) {
+  const el = document.createElement("div"); el.className = "mob entra" + (m.chefe ? " chefe" : "");
+  el.style.right = `${2 + i * 17}%`; el.style.bottom = `${14 + (i % 2) * 46}px`; el.style.zIndex = 60 - i;
+  el.innerHTML = slimeSVG(COR_EL[m.elemento] || "#5bd16b") + `<div class="vida mobvida"><i></i></div><small>${m.nome}</small>`;
+  palco.append(el); return { ...m, el, hpMax: m.hp, vida: el.querySelector(".mobvida i") };
+}
+function setVida(x, hp) { x.hp = hp; x.vida.style.width = Math.max(0, hp / x.hpMax * 100) + "%"; if (hp <= 0 && x.el.classList.contains("mob")) x.el.classList.add("morre"); }
+
+async function golpearMob(h, mob, palco, especial, valor, crit) {
+  const alvoX = mob.el.offsetLeft + 40, meuX = xPes(h.el), cor = COR_EL[h.p.elemento] || "#fff", ef = h.efeitos || {};
+  const modo = h.modo || (CORPO_A_CORPO.includes(h.p.classe) ? "surge" : "voa");
+  const dano = () => { mob.el.classList.remove("apanha"); void mob.el.offsetWidth; mob.el.classList.add("apanha");
+    impacto(palco, alvoX + 15, 40, cor, especial ? (ef.habilidade || ef.impacto) : ef.impacto, especial);
+    numero(palco, alvoX, 130, (crit ? "💥 " : "") + valor, crit ? "crit" : "dano"); tg?.HapticFeedback?.impactOccurred?.(crit ? "medium" : "light"); };
+  if (especial && ef.habilidade && (modo === "cai" || modo === "surge")) { h.el.classList.add("carrega"); await tocar(h, "ataque", VEL.habilidade); h.el.classList.remove("carrega"); await efeitoEpico(palco, ef.habilidade, alvoX + 15, modo); dano(); return; }
+  if (CORPO_A_CORPO.includes(h.p.classe)) {
+    const dist = Math.max(0, alvoX - meuX - 50);
+    h.el.style.transition = "transform .25s ease-in"; h.el.style.transform = `translateX(${dist}px)`; h.el.style.zIndex = 150; await espera(260);
+    await tocar(h, "ataque", VEL.ataque, dano);
+    h.el.style.transition = "transform .28s ease-out"; h.el.style.transform = ""; await espera(290); h.el.style.zIndex = 100 - POS[h.pos][1];
+  } else {
+    await tocar(h, "ataque", VEL.ataque, () => {});
+    await projetil(palco, meuX + 30, alvoX, POS[h.pos][1] + ALTURA * 0.45, cor, especial, especial ? (ef.habilidade || ef.projetil) : ef.projetil);
+    dano();
   }
 }
+
+async function tocarEvento(e, H, M, palco) {
+  const h = H[e.de], m = M[e.de];
+  if (m) {   // inimigo ataca
+    const alvo = H[e.alvo]; if (!alvo) return;
+    const dist = xPes(alvo.el) + 40 - m.el.offsetLeft;
+    m.el.style.transition = "transform .28s ease-in"; m.el.style.transform = `translateX(${dist}px) translateY(-30px)`; await espera(280);
+    m.el.style.transform = `translateX(${dist}px)`; await espera(100);
+    impacto(palco, xPes(alvo.el), POS[alvo.pos][1] + 40, COR_EL[m.elemento]);
+    numero(palco, xPes(alvo.el) - 10, POS[alvo.pos][1] + ALTURA, "-" + e.dano, "levou"); setVida(alvo, e.hp);
+    m.el.style.transition = "transform .32s ease-out"; m.el.style.transform = "";
+    if (e.hp <= 0) { await tocar(alvo, "morte", 160); alvo.el.classList.add("caida"); } else { await tocar(alvo, "dano", VEL.dano); parado(alvo); }
+    await espera(150); return;
+  }
+  if (!h || h.hp <= 0) return;
+  if (e.t === "cura") {
+    h.el.classList.add("carrega"); await tocar(h, "ataque", VEL.habilidade); h.el.classList.remove("carrega");
+    for (const c of e.alvos) { const a = H[c.alvo]; if (!a) continue; setVida(a, c.hp); impacto(palco, xPes(a.el), POS[a.pos][1] + 40, "#7dffb0", h.efeitos?.habilidade); numero(palco, xPes(a.el) - 14, POS[a.pos][1] + ALTURA, "+" + c.cura, "cura"); }
+    parado(h); return;
+  }
+  const golpes = e.golpes || [{ alvo: e.alvo, dano: e.dano, crit: e.crit, hp: e.hp }];
+  const especial = e.t !== "atk";
+  if (e.t === "escudo" || e.t === "buff") Object.values(H).forEach((a) => a.hp > 0 && numero(palco, xPes(a.el) - 14, POS[a.pos][1] + ALTURA, e.t === "escudo" ? "🛡️" : "⬆️ ATQ", "cura"));
+  for (let i = 0; i < golpes.length; i++) {
+    const g = golpes[i], mob = M[g.alvo]; if (!mob) continue;
+    if (i === 0) await golpearMob(h, mob, palco, especial, g.dano, g.crit);
+    else { impacto(palco, mob.el.offsetLeft + 55, 40, COR_EL[h.p.elemento], h.efeitos?.impacto); numero(palco, mob.el.offsetLeft + 40, 130, g.dano, "dano"); }
+    setVida(mob, g.hp);
+  }
+  parado(h);
+}
+
+async function loop(estado) {
+  const palco = $("palco");
+  let herois = null;
+  while (rodando) {
+    let r;
+    try { r = await api("batalha", { modo: modoFarm ? "farm" : "avancar" }); }
+    catch (e) {
+      if (e.message === "espere") { await espera(1200); continue; }
+      $("btlInfo").textContent = NOME_ERRO[e.message] ?? "Sem conexão, tentando de novo…"; await espera(3000); continue;
+    }
+    palco.querySelectorAll(".heroi,.mob,.num,.tiro,.impacto,.efeito,.epico").forEach((x) => x.remove());
+    if (!herois) herois = await montarHerois(estado);
+    const H = {};
+    for (const h of herois) { const s = r.herois.find((x) => x.pos === h.pos); if (!s) continue; h.hp = h.hpMax = s.hp; desenharHeroi(h, palco); H["h" + h.pos] = h; }
+    $("btlFase").textContent = `Mapa ${r.mapa} · Fase ${r.fase}${r.chefe ? " 👑 CHEFE" : ""}${modoFarm ? " (farm)" : ""}`;
+    $("btlInfo").textContent = "Avançando…";
+    await andar(Object.values(H), palco, 1300); if (!rodando) break;
+    const M = {}; r.inimigos.forEach((m, i) => (M[m.id] = desenharMob(palco, m, i, r.inimigos.length)));
+    await espera(60); Object.values(M).forEach((m) => m.el.classList.remove("entra")); await espera(500);
+    $("btlInfo").textContent = r.chefe ? "👑 Chefe!" : `⚔️ ${r.inimigos[0].nome}${r.inimigos.length > 1 ? " ×" + r.inimigos.length : ""}`;
+    for (const e of r.eventos) { if (!rodando) break; await tocarEvento(e, H, M, palco); await espera(120); }
+    if (!rodando) break;
+    const res = r.resultado;
+    if (res.venceu) {
+      derrotasSeguidas = 0;
+      const tx = res.primeira ? `🏆 Vitória! +${res.moedas} 🪙 · +${res.xp} XP` : `Vitória (farm) · +${res.xp} XP`;
+      $("btlInfo").textContent = tx + (res.subiram.length ? " · ⬆️ subiu de nível!" : "");
+      $("btlAbates").textContent = Number($("btlAbates").textContent) + r.inimigos.length;
+      $("btlMoedas").textContent = Number($("btlMoedas").textContent) + res.moedas;
+      if (modoFarm && ++vitoriasFarm >= 5) { modoFarm = false; vitoriasFarm = 0; }   // tenta avançar de novo
+      if (res.subiram.length) window.rpgAtualizar?.();
+    } else {
+      derrotasSeguidas++;
+      $("btlInfo").textContent = "💀 Derrota… farmando para ficar mais forte";
+      if (!modoFarm) { modoFarm = true; vitoriasFarm = 0; }
+    }
+    await espera(1400);
+  }
+}
+
+async function atualizarColeta() {
+  try {
+    const r = await api("farm_estado"); const c = r.coleta;
+    const hh = Math.floor(c.minutos / 60), mm = c.minutos % 60;
+    $("btlColeta").textContent = c.moedas > 0 ? `🎁 Coletar farm: +${c.moedas} 🪙 · +${c.xp} XP (${hh}h${String(mm).padStart(2, "0")})` : "🎁 Farm offline acumulando… (vença a fase 1-1)";
+    $("btlColeta").disabled = !(c.moedas > 0);
+  } catch { /* ignora */ }
+}
+$("btlColeta").onclick = async () => {
+  $("btlColeta").disabled = true;
+  try { const r = await api("coletar"); const c = r.coleta; if (c.coletado) { $("btlInfo").textContent = `🎁 Coletado: +${c.moedas} 🪙 · +${c.xp} XP`; tg?.HapticFeedback?.notificationOccurred("success"); window.rpgAtualizar?.(); } }
+  catch { /* ignora */ }
+  atualizarColeta();
+};
 
 export function abrirBatalha(estado) {
   if (rodando) return;
   $("batalha").classList.remove("esconder"); rodando = true;
   $("btlAbates").textContent = 0; $("btlMoedas").textContent = 0;
-  loop(estado).catch(() => { $("btlInfo").textContent = "Não foi possível carregar a prévia."; });
+  atualizarColeta();
+  loop(estado).catch(() => { $("btlInfo").textContent = "Não foi possível carregar a batalha."; });
 }
 $("btlFechar").onclick = () => { rodando = false; $("batalha").classList.add("esconder"); };

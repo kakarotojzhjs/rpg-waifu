@@ -57,6 +57,14 @@ async function montarHerois(estado) {
   for (const [pos, id] of Object.entries(f.posicoes || {})) {
     const p = estado.pers.find((x) => x.id == id); if (!p) continue;
     const h = { p, pos: Number(pos), hpMax: p.atributos.hp, hp: p.atributos.hp, quadros: null, ataques: 0 };
+    await carregarSprites(h);
+    lista.push(h);
+  }
+  return lista.sort((a, b) => POS[b.pos][1] - POS[a.pos][1]);   // quem está atrás desenha primeiro
+}
+
+async function carregarSprites(h) {
+    const p = h.p;
     if (p.imagem_url) {
       const base = p.imagem_url.replace(/carta\.webp$/, "quadros/");
       try {
@@ -72,15 +80,12 @@ async function montarHerois(estado) {
         h.efeitos = {}; for (const n of lista) h.efeitos[n] = ef + n + ".png";
       } catch { /* sem quadros */ }
     }
-    lista.push(h);
-  }
-  return lista.sort((a, b) => POS[b.pos][1] - POS[a.pos][1]);   // quem está atrás desenha primeiro
 }
 
 function desenharHeroi(h, palco) {
   const [px, py] = POS[h.pos];
   const el = document.createElement("div"); el.className = "heroi";
-  el.style.left = `${px * 100}%`; el.style.bottom = `${py}px`; el.style.zIndex = 100 - py;
+  el.style.left = `${(h.flip ? 1 - px : px) * 100}%`; el.style.bottom = `${py}px`; el.style.zIndex = 100 - py;
   if (h.quadros) { const img = document.createElement("canvas"); img.className = "spr-h"; el.append(img); h.img = img; }
   else { const b = document.createElement("div"); b.className = "bola"; b.textContent = h.p.nome[0]; b.style.background = COR_EL[h.p.elemento] || "#9b6bff"; el.append(b); h.bola = b; }
   const vida = document.createElement("div"); vida.className = "vida"; vida.innerHTML = "<i></i>"; el.append(vida);
@@ -96,6 +101,7 @@ function quadro(h, anim, i) {
   if (h.img.width !== q.w || h.img.height !== q.h) { h.img.width = q.w; h.img.height = q.h; }
   const c = h.img.getContext("2d"); c.clearRect(0, 0, q.w, q.h); c.drawImage(q.img, 0, 0);   // canvas: troca de quadro sem piscar
   h.img.style.height = q.h * h.escala + "px"; h.img.style.left = -q.pe * h.escala + "px";
+  if (h.flip) { h.img.style.transformOrigin = `${q.pe * h.escala}px 50%`; h.img.style.transform = "scaleX(-1)"; }
 }
 async function tocar(h, anim, ms, aoChegarNoFim) {
   if (!h.img) {
@@ -291,11 +297,16 @@ async function tocarEvento(e, H, M, palco) {
   parado(h);
 }
 
+const CEU = ["#0b2559","#a74156","#101249","#41d0f5","#1981f6","#5c131f","#112544","#3091f7","#250e33","#221c7c","#125494","#2e1a6f","#3c6e61","#8050b7","#021a50","#703d6c","#3c2134","#1a3e6b","#481251","#073b81","#c34a5c","#b43e43","#311616","#041e5e","#3d6434","#341839","#241f33","#6098e2","#0e1b72","#1347b6","#2a5e74","#0b1059","#282282","#141d5d","#342072","#789bcf","#0c2c63","#51224a","#281c6b","#60081f"];   // cor do topo de cada cenário (preenche o céu acima da imagem)
+function cenario(n) {
+  const pc = $("palco").parentNode;
+  if (pc.dataset.cen != n) { pc.dataset.cen = n; pc.style.setProperty("--cen", `url(cenarios/${n}.webp)`); pc.style.setProperty("--ceu", CEU[(n - 1) % CEU.length]); pc.classList.add("cen"); }
+}
+
 async function loop(estado) {
   const palco = $("palco");
   let herois = null;
   let cenX = 0;
-  const CEU = ["#0b2559","#a74156","#101249","#41d0f5","#1981f6","#5c131f","#112544","#3091f7","#250e33","#221c7c","#125494","#2e1a6f","#3c6e61","#8050b7","#021a50","#703d6c","#3c2134","#1a3e6b","#481251","#073b81","#c34a5c","#b43e43","#311616","#041e5e","#3d6434","#341839","#241f33","#6098e2","#0e1b72","#1347b6","#2a5e74","#0b1059","#282282","#141d5d","#342072","#789bcf","#0c2c63","#51224a","#281c6b","#60081f"];   // cor do topo de cada cenário (preenche o céu acima da imagem)
   while (rodando) {
     let r;
     try { r = await api("batalha", { modo: modoFarm ? "farm" : "avancar" }); }
@@ -372,3 +383,93 @@ export function abrirBatalha(estado) {
   loop(estado).catch(() => { $("btlInfo").textContent = "Não foi possível carregar a batalha."; });
 }
 $("btlFechar").onclick = () => { rodando = false; $("batalha").classList.add("esconder"); };
+
+// ---------- ⚔️ PvP animado: minhas heroínas (esquerda) x heroínas do oponente (direita, espelhadas) ----------
+async function montarLado(lista, flip) {
+  const out = [];
+  for (const x of lista || []) {
+    const h = { p: { ...x, atributos: { hp: x.hp } }, pos: Number(x.pos) || 1, hpMax: x.hp, hp: x.hp, quadros: null, ataques: 0, key: x.id, flip };
+    await carregarSprites(h); out.push(h);
+  }
+  return out.sort((a, b) => POS[b.pos][1] - POS[a.pos][1]);
+}
+const yDe = (a) => POS[a.pos][1];
+async function caiOuApanha(alvo, hp) {
+  if (hp <= 0) { await tocar(alvo, "morte", 160); alvo.el.classList.add("caida"); } else { await tocar(alvo, "dano", VEL.dano); parado(alvo); }
+}
+async function golpePvp(a, alvo, palco, especial, valor, crit) {
+  const dir = a.flip ? -1 : 1, alvoX = xPes(alvo.el), meuX = xPes(a.el), cor = COR_EL[a.p.elemento] || "#fff", ef = a.efeitos || {};
+  const dano = () => {
+    impacto(palco, alvoX, yDe(alvo) + 40, cor, especial ? (ef.habilidade || ef.impacto) : ef.impacto, especial);
+    numero(palco, alvoX - 10, yDe(alvo) + ALTURA, (crit ? "💥 " : "") + valor, crit ? "crit" : alvo.flip ? "dano" : "levou");
+    tg?.HapticFeedback?.impactOccurred?.(crit ? "medium" : "light");
+  };
+  if (CORPO_A_CORPO.includes(a.p.classe)) {
+    const dist = alvoX - meuX - dir * 50;
+    a.el.style.transition = "transform .25s ease-in"; a.el.style.transform = `translateX(${dist}px)`; a.el.style.zIndex = 150; await espera(260);
+    await tocar(a, "ataque", especial ? VEL.habilidade : VEL.ataque, dano);
+    a.el.style.transition = "transform .28s ease-out"; a.el.style.transform = ""; await espera(290); a.el.style.zIndex = 100 - yDe(a);
+  } else {
+    await tocar(a, "ataque", especial ? VEL.habilidade : VEL.ataque, () => {});
+    await projetil(palco, meuX + dir * 30, alvoX, yDe(a) + ALTURA * 0.45, cor, especial, especial ? (ef.habilidade || ef.projetil) : ef.projetil);
+    dano();
+  }
+}
+async function tocarPvp(e, T, palco) {
+  if (e.t === "veneno" || e.t === "preso") {
+    const a = T[e.alvo]; if (!a || a.hp <= 0) return;
+    if (e.t === "preso") { numero(palco, xPes(a.el) - 4, yDe(a) + ALTURA, "💫", "levou"); await espera(350); return; }
+    numero(palco, xPes(a.el) - 10, yDe(a) + ALTURA, "☠️-" + e.dano, "levou"); setVida(a, e.hp);
+    if (e.hp <= 0) { await tocar(a, "morte", 160); a.el.classList.add("caida"); } else await espera(300);
+    return;
+  }
+  const a = T[e.de]; if (!a || a.hp <= 0) return;
+  const aliados = Object.values(T).filter((x) => x.flip === a.flip && x.hp > 0);
+  if (e.t === "cura") {
+    a.el.classList.add("carrega"); await tocar(a, "ataque", VEL.habilidade); a.el.classList.remove("carrega");
+    for (const c of e.alvos || []) { const x = T[c.alvo]; if (!x) continue; setVida(x, c.hp); impacto(palco, xPes(x.el), yDe(x) + 40, "#7dffb0", a.efeitos?.habilidade); numero(palco, xPes(x.el) - 14, yDe(x) + ALTURA, "+" + c.cura, "cura"); }
+    parado(a); return;
+  }
+  if (e.t === "escudo" || e.t === "buff") aliados.forEach((x) => numero(palco, xPes(x.el) - 14, yDe(x) + ALTURA, e.t === "escudo" ? "🛡️" : "⬆️ ATQ", "cura"));
+  const golpes = e.golpes || [{ alvo: e.alvo, dano: e.dano, crit: e.crit, hp: e.hp, st: e.st, dreno: e.dreno, hpDe: e.hpDe }];
+  const especial = e.t !== "atk";
+  for (let i = 0; i < golpes.length; i++) {
+    const g = golpes[i], alvo = T[g.alvo]; if (!alvo) continue;
+    if (i === 0) await golpePvp(a, alvo, palco, especial, g.dano, g.crit);
+    else { impacto(palco, xPes(alvo.el), yDe(alvo) + 40, COR_EL[a.p.elemento], a.efeitos?.impacto); numero(palco, xPes(alvo.el) - 10, yDe(alvo) + ALTURA, g.dano, alvo.flip ? "dano" : "levou"); }
+    setVida(alvo, g.hp);
+    if (g.st && ST_TXT[g.st]) numero(palco, xPes(alvo.el) - 20, yDe(alvo) + ALTURA + 26, ST_TXT[g.st], "levou");
+    if (g.dreno) { setVida(a, g.hpDe); numero(palco, xPes(a.el) - 14, yDe(a) + ALTURA, "+" + g.dreno, "cura"); }
+    if (i === 0 || g.hp <= 0) await caiOuApanha(alvo, g.hp);
+  }
+  parado(a);
+}
+
+export async function abrirPvp(r) {
+  if (rodando) return;
+  $("batalha").classList.remove("esconder"); rodando = true;
+  const extras = [$("btlColeta"), document.querySelector(".btl-placar"), document.querySelector(".btl-nota")];
+  extras.forEach((x) => x && (x.style.display = "none"));
+  const fechar = $("btlFechar").onclick;
+  $("btlFechar").onclick = () => { $("btlPular")?.remove(); extras.forEach((x) => x && (x.style.display = "")); $("btlFechar").onclick = fechar; fechar(); };
+  const palco = $("palco");
+  palco.querySelectorAll(".heroi,.mob,.num,.tiro,.impacto,.efeito,.epico,.tiro-img").forEach((x) => x.remove());
+  cenario(1 + (Math.abs(Number(r.oponente?.user_id || 7)) % 40));
+  $("btlFase").textContent = `🏆 PvP · Você vs ${r.oponente?.nome || "Jogador"}`;
+  $("btlInfo").textContent = "Preparando a luta…";
+  const [meus, deles] = await Promise.all([montarLado(r.meu_time, false), montarLado(r.time_oponente, true)]);
+  const T = {};
+  for (const h of [...meus, ...deles]) { desenharHeroi(h, palco); T[h.key] = h; }
+  await espera(600); $("btlInfo").textContent = "⚔️ Lutando…";
+  let pular = false;
+  const bp = document.createElement("button"); bp.className = "botao"; bp.id = "btlPular"; bp.textContent = "⏩ Pular para o resultado";
+  bp.style.cssText = "margin:8px 14px;width:calc(100% - 28px)"; bp.onclick = () => { pular = true; bp.remove(); };
+  $("btlInfo").after(bp);
+  for (const e of r.eventos || []) { if (!rodando || pular) break; await tocarPvp(e, T, palco); await espera(120); }
+  bp.remove();
+  if (!rodando) return;
+  if (pular) for (const e of r.eventos || []) for (const g of e.golpes || e.alvos || [e]) { const x = T[g.alvo]; if (x && g.hp != null) { setVida(x, g.hp); x.el.classList.toggle("caida", g.hp <= 0); } }
+  const g = r.resultado;
+  $("btlInfo").textContent = g.venceu ? `🏆 VITÓRIA! +${g.delta} pontos${g.moedas ? ` · +${g.moedas} 🪙` : ""}` : `💀 Derrota… ${g.delta} pontos`;
+  tg?.HapticFeedback?.notificationOccurred?.(g.venceu ? "success" : "error");
+}

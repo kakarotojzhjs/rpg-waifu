@@ -1,4 +1,4 @@
-import { abrirBatalha } from "./batalha.js?v=25";
+import { abrirBatalha, abrirPvp } from "./batalha.js?v=26";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -663,28 +663,32 @@ async function carregarArena() {
   const s = await api("pvp_estado");
   $("pvpPontos").textContent = fmt(s.pontos); $("pvpPos").textContent = (s.vitorias + s.derrotas) ? `#${s.posicao}` : "-";
   $("pvpVD").textContent = `${s.vitorias} / ${s.derrotas}`; $("pvpLutas").textContent = `${s.lutas_hoje}/${s.limite} hoje`;
-  $("btPvp").disabled = s.lutas_hoje >= s.limite;
+  pvpPode = s.lutas_hoje < s.limite;
+  carregarPvpLista().catch(() => {});
   $("pvpRanking").innerHTML = s.ranking.length ? s.ranking.map((x) => `<div class="rank ${x.eu ? "eu" : ""}">
     <div class="pos">${x.pos <= 3 ? ["🥇", "🥈", "🥉"][x.pos - 1] : x.pos}</div><div style="flex:1"><b>${esc(x.nome)}</b><small style="display:block;color:var(--sub)">${x.vitorias}V / ${x.derrotas}D</small></div>
     <b>${fmt(x.pontos)}</b></div>`).join("") : `<div class="vazio">Ninguém lutou ainda. Seja o primeiro!</div>`;
 }
 
-const miniTime = (t) => t.map((x) => { const r = rar(x.raridade);
-  const img = x.imagem_url ? `<img src="${esc(x.imagem_url.replace(/carta\.webp$/, "icone.webp"))}" alt="">` : esc(x.nome[0]);
-  return `<div class="esc" style="padding:0;border:0;background:none;cursor:default" title="${esc(x.nome)}"><div class="mini" style="--ec:#333;--rc:${r.cor}">${img}</div></div>`; }).join("");
-
-$("btPvp").onclick = async () => {
-  $("btPvp").disabled = true; $("pvpResultado").innerHTML = `<p style="text-align:center;color:var(--sub)">🔎 Procurando oponente...</p>`;
-  try {
-    const r = await api("pvp_batalha"), g = r.resultado;
-    tg?.HapticFeedback?.notificationOccurred(g.venceu ? "success" : "error");
-    $("pvpResultado").innerHTML = `<div class="vs"><div class="lado">${miniTime(r.meu_time)}</div><div class="x">VS</div><div class="lado">${miniTime(r.time_oponente)}</div></div>
-      <div class="aviso" style="text-align:center;font-size:16px"><b>${g.venceu ? "🏆 VITÓRIA!" : "💀 Derrota"}</b> contra <b>${esc(r.oponente.nome)}</b> (${fmt(r.oponente.pontos)} pts)<br>
-      ${g.delta >= 0 ? "+" : ""}${g.delta} pontos${g.moedas ? ` · +🪙 ${g.moedas}` : ""}</div>
-      <p style="color:var(--sub);font-size:13px;text-align:center">⚔️ Dano causado: ${fmt(r.resumo.dano_meu)} · 🩸 Dano recebido: ${fmt(r.resumo.dano_deles)} · 💥 Críticos: ${r.resumo.criticos}</p>`;
-  } catch (e) { $("pvpResultado").innerHTML = ""; toast(erroMsg(e)); }
-  await carregarArena();
-};
+let pvpPode = true;
+async function carregarPvpLista() {
+  const busca = $("pvpBusca").value.trim();
+  const l = await api("pvp_lista", busca ? { busca } : {});
+  const lista = Array.isArray(l) ? l : l.lista || l.dados || [];
+  $("pvpLista").innerHTML = lista.length ? lista.map((x) => `<div class="rank">
+    <div style="flex:1;min-width:0"><b>${esc(x.nome)}</b><small style="display:block;color:var(--sub)">${x.username ? "@" + esc(x.username) + " · " : ""}ID ${x.user_id}</small>
+    <small style="display:block;color:var(--sub)">🏆 ${fmt(x.pontos)} pts · ⚡ ${fmt(x.poder)} · ${x.vitorias}V/${x.derrotas}D</small></div>
+    <button class="lutar" data-id="${x.user_id}" ${pvpPode ? "" : "disabled"}>⚔️ Lutar</button></div>`).join("")
+    : `<div class="vazio">${busca ? "Ninguém encontrado." : "Ainda não tem outros jogadores com equipe."}</div>`;
+  $("pvpLista").querySelectorAll(".lutar").forEach((b) => b.onclick = async () => {
+    $("pvpLista").querySelectorAll(".lutar").forEach((x) => (x.disabled = true)); b.textContent = "⏳";
+    try { const r = await api("pvp_batalha", { oponente: b.dataset.id }); abrirPvp(r); }
+    catch (e) { toast(erroMsg(e)); }
+    carregarArena().catch(() => {});
+  });
+}
+$("pvpBuscar").onclick = () => carregarPvpLista().catch(() => toast("Não deu para buscar agora."));
+$("pvpBusca").onkeydown = (e) => { if (e.key === "Enter") $("pvpBuscar").click(); };
 
 // ---------- 🛡️ Painel admin (Fase 8) — o servidor confere se é admin em cada ação ----------
 let adm = { eco: null, album: null };

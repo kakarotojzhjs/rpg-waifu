@@ -152,6 +152,9 @@
   .vs .lado{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
   .vs .x{font-weight:900;font-size:20px;color:var(--ouro)}
   .rank{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--card);border:1px solid var(--borda)}
+  .pvpBusca{display:flex;gap:8px;margin:8px 0}.pvpBusca input{flex:1;min-width:0;background:var(--card);color:var(--txt);border:1px solid var(--borda);border-radius:12px;padding:10px;font-size:15px}
+  .pvpBusca button{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:0 14px;font-size:18px;color:var(--txt)}
+  .rank .lutar{background:linear-gradient(90deg,#a46bff,#ff5fa2);border:0;color:#fff;font-weight:800;border-radius:10px;padding:8px 10px;white-space:nowrap}.rank .lutar:disabled{opacity:.45}
   .rank.eu{border-color:var(--ouro)}.rank .pos{width:30px;font-weight:900;text-align:center}
   .tag-venda{position:absolute;top:6px;left:6px;background:var(--ouro);color:#000;border-radius:8px;padding:1px 6px;font-size:10px;font-weight:900;z-index:2}
 
@@ -315,8 +318,8 @@
       <h2>🏆 Arena PvP <span class="ao-vivo" id="pvpLutas"></span></h2>
       <div class="tabela"><div><small>PONTOS</small><b id="pvpPontos">-</b></div><div><small>POSIÇÃO</small><b id="pvpPos">-</b></div><div><small>V / D</small><b id="pvpVD">-</b></div></div>
       <p style="color:var(--sub);font-size:13px">Você luta contra a equipe salva de outro jogador. Vitória: +25 pontos e 🪙 20 · Derrota: −15 pontos.</p>
-      <button class="botao" id="btPvp">⚔️ Procurar oponente e lutar</button>
-      <div id="pvpResultado"></div>
+      <div class="pvpBusca"><input id="pvpBusca" placeholder="Buscar @usuário, ID ou nome" maxlength="40"><button id="pvpBuscar" aria-label="Buscar">🔍</button></div>
+      <div class="itens" id="pvpLista"><div class="vazio">Carregando jogadores…</div></div>
     </section>
     <section class="card"><h2>🥇 Ranking PvP</h2><div class="itens" id="pvpRanking"></div></section>
    </div>
@@ -509,6 +512,6 @@
   <button class="botao" id="btlColeta" style="margin:8px 14px;width:calc(100% - 28px)" disabled>🎁 Farm offline…</button>
   <div class="btl-nota">Batalha de verdade: a equipe em uso avança sozinha. A cada 15 fases vem um chefe. Fechou o jogo? O time continua farmando por até 12h.</div>
 </div>
-<script type="module" src="rpg.js?v=25"></script>
+<script type="module" src="rpg.js?v=26"></script>
 </body>
 </html>

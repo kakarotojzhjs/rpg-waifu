@@ -1,4 +1,4 @@
-import { abrirBatalha } from "./batalha.js?v=24";
+import { abrirBatalha } from "./batalha.js?v=25";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -789,3 +789,5 @@ $("admPvpReset").onclick = async () => {
 
 // Aberto pelo botão do aviso do chefe no grupo (startapp=raid)
 if (tg?.initDataUnsafe?.start_param === "raid") abrirAba("abaArena");
+// Aberto pelo aviso de venda no grupo (startapp=mercado)
+if (tg?.initDataUnsafe?.start_param === "mercado") abrirAba("abaLoja").then(() => setTimeout(() => $("mercLista")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600));

@@ -1,4 +1,4 @@
-import { abrirBatalha, abrirPvp } from "./batalha.js?v=28";
+import { abrirBatalha, abrirPvp } from "./batalha.js?v=29";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -668,10 +668,11 @@ async function carregarArena() {
   rankDados = s.rank || null; pintarRank();
 }
 
-let pvpPode = true, rankDados = null, rankTipo = "pvp";
+let pvpPode = true, rankDados = null, rankTipo = "lutar";
 function pintarRank() {
-  const r = rankDados; if (!r) return;
   document.querySelectorAll(".rkAbas button").forEach((b) => b.classList.toggle("ativo", b.dataset.rk === rankTipo));
+  $("rkLutar").classList.toggle("esconder", rankTipo !== "lutar"); $("rkRank").classList.toggle("esconder", rankTipo === "lutar");
+  const r = rankDados; if (!r || rankTipo === "lutar") return;
   const lista = r[rankTipo] || [], pvp = rankTipo === "pvp";
   $("pvpRanking").innerHTML = lista.length ? lista.map((x) => `<div class="rank ${x.eu ? "eu" : ""}">
     <div class="pos">${x.pos <= 3 ? ["🥇", "🥈", "🥉"][x.pos - 1] : x.pos}</div><div style="flex:1;min-width:0"><b>${esc(x.nome)}</b><small style="display:block;color:var(--sub)">${x.v}V / ${x.d}D</small></div>

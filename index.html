@@ -155,7 +155,12 @@
   .pvpBusca{display:flex;gap:8px;margin:8px 0}.pvpBusca input{flex:1;min-width:0;background:var(--card);color:var(--txt);border:1px solid var(--borda);border-radius:12px;padding:10px;font-size:15px}
   .pvpBusca button{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:0 14px;font-size:18px;color:var(--txt)}
   .rank .lutar{background:linear-gradient(90deg,#a46bff,#ff5fa2);border:0;color:#fff;font-weight:800;border-radius:10px;padding:8px 10px;white-space:nowrap}.rank .lutar:disabled{opacity:.45}
-  .rank.eu{border-color:var(--ouro)}.rank .pos{width:30px;font-weight:900;text-align:center}
+  .rank.eu{border-color:var(--ouro)}
+  .rkAbas{display:flex;gap:8px;margin:6px 0}.rkAbas button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:var(--txt);font-weight:800}
+  .rkAbas button.ativo{background:linear-gradient(90deg,#a46bff,#ff5fa2);border:0;color:#fff}
+  .rkFim{font-size:13px;color:var(--sub);text-align:center;margin:4px 0 8px}
+  .rkPremios{margin-top:10px;background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:10px;font-size:14px}.rkPremios summary{font-weight:800;cursor:pointer}
+  .rkPremios p{margin:6px 0}#rkUltima{margin-top:10px;font-size:13px;color:var(--sub)}.rank .pos{width:30px;font-weight:900;text-align:center}
   .tag-venda{position:absolute;top:6px;left:6px;background:var(--ouro);color:#000;border-radius:8px;padding:1px 6px;font-size:10px;font-weight:900;z-index:2}
 
   .toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-bot));transform:translateX(-50%);z-index:40;background:#2a2050;border:1px solid var(--borda);
@@ -321,7 +326,13 @@
       <div class="pvpBusca"><input id="pvpBusca" placeholder="Buscar @usuário, ID ou nome" maxlength="40"><button id="pvpBuscar" aria-label="Buscar">🔍</button></div>
       <div class="itens" id="pvpLista"><div class="vazio">Carregando jogadores…</div></div>
     </section>
-    <section class="card"><h2>🥇 Ranking PvP</h2><div class="itens" id="pvpRanking"></div></section>
+    <section class="card"><h2>🥇 Ranking semanal</h2>
+      <div class="rkAbas"><button data-rk="pvp" class="ativo">🏆 PvP</button><button data-rk="avanco">🗺️ Avanço nas fases</button></div>
+      <div class="rkFim" id="rkFim"></div>
+      <div class="itens" id="pvpRanking"></div>
+      <details class="rkPremios"><summary>🎁 Prêmios toda semana (top 1 ao 20)</summary><div id="rkPremios"></div></details>
+      <div id="rkUltima"></div>
+    </section>
    </div>
 
    <div id="abaAdmin" class="aba esconder">
@@ -512,6 +523,6 @@
   <button class="botao" id="btlColeta" style="margin:8px 14px;width:calc(100% - 28px)" disabled>🎁 Farm offline…</button>
   <div class="btl-nota">Batalha de verdade: a equipe em uso avança sozinha. A cada 15 fases vem um chefe. Fechou o jogo? O time continua farmando por até 12h.</div>
 </div>
-<script type="module" src="rpg.js?v=27"></script>
+<script type="module" src="rpg.js?v=28"></script>
 </body>
 </html>

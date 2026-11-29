@@ -1,4 +1,4 @@
-import { abrirBatalha, abrirPvp } from "./batalha.js?v=27";
+import { abrirBatalha, abrirPvp } from "./batalha.js?v=28";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -665,12 +665,28 @@ async function carregarArena() {
   $("pvpVD").textContent = `${s.vitorias} / ${s.derrotas}`; $("pvpLutas").textContent = `${s.lutas_hoje}/${s.limite} hoje`;
   pvpPode = s.lutas_hoje < s.limite;
   carregarPvpLista().catch(() => {});
-  $("pvpRanking").innerHTML = s.ranking.length ? s.ranking.map((x) => `<div class="rank ${x.eu ? "eu" : ""}">
-    <div class="pos">${x.pos <= 3 ? ["🥇", "🥈", "🥉"][x.pos - 1] : x.pos}</div><div style="flex:1"><b>${esc(x.nome)}</b><small style="display:block;color:var(--sub)">${x.vitorias}V / ${x.derrotas}D</small></div>
-    <b>${fmt(x.pontos)}</b></div>`).join("") : `<div class="vazio">Ninguém lutou ainda. Seja o primeiro!</div>`;
+  rankDados = s.rank || null; pintarRank();
 }
 
-let pvpPode = true;
+let pvpPode = true, rankDados = null, rankTipo = "pvp";
+function pintarRank() {
+  const r = rankDados; if (!r) return;
+  document.querySelectorAll(".rkAbas button").forEach((b) => b.classList.toggle("ativo", b.dataset.rk === rankTipo));
+  const lista = r[rankTipo] || [], pvp = rankTipo === "pvp";
+  $("pvpRanking").innerHTML = lista.length ? lista.map((x) => `<div class="rank ${x.eu ? "eu" : ""}">
+    <div class="pos">${x.pos <= 3 ? ["🥇", "🥈", "🥉"][x.pos - 1] : x.pos}</div><div style="flex:1;min-width:0"><b>${esc(x.nome)}</b><small style="display:block;color:var(--sub)">${x.v}V / ${x.d}D</small></div>
+    <b>${pvp ? fmt(x.valor) + " pts" : "Fase " + fmt(x.valor)}</b></div>`).join("")
+    : `<div class="vazio">${pvp ? "Ninguém lutou no PvP ainda." : "Ninguém avançou nas fases ainda."}</div>`;
+  const meu = pvp ? r.meu_pvp : r.meu_avanco;
+  const ms = new Date(r.fim) - Date.now(), d = Math.max(0, Math.floor(ms / 864e5)), h = Math.max(0, Math.floor((ms % 864e5) / 36e5));
+  $("rkFim").textContent = `⏳ Prêmios em ${d}d ${h}h (toda segunda 00:00)` + (meu ? ` · Você: ${meu}º` : "");
+  const p = r.premios || {}, P = p.premios || [], rs = p.resto || {};
+  $("rkPremios").innerHTML = P.map((x, i) => `<p>${["🥇", "🥈", "🥉"][i]} 🪙 ${fmt(x.moedas)} · 🧩 ${x.frag} fragmentos · 💖 ${x.waifus + (x.garantida ? 1 : 0)} waifus${x.garantida ? " (1 garantida Épica, Lendária ou Mística)" : ""}</p>`).join("")
+    + `<p>4º ao ${rs.ate}º: 🪙 ${fmt(rs.moedas || 0)} · 🧩 ${rs.frag || 0} fragmentos</p><p style="color:var(--sub)">Vale para os dois rankings: PvP e Avanço.</p>`;
+  const u = r.ultima, top = u && u[rankTipo];
+  $("rkUltima").innerHTML = top && top.length ? `<b>🏅 Vencedores da semana passada:</b> ` + top.map((x) => `${["🥇", "🥈", "🥉"][x.pos - 1]} ${esc(x.nome)}`).join(" · ") : "";
+}
+document.querySelectorAll(".rkAbas button").forEach((b) => b.onclick = () => { rankTipo = b.dataset.rk; pintarRank(); });
 async function carregarPvpLista() {
   const busca = $("pvpBusca").value.trim();
   const l = await api("pvp_lista", busca ? { busca } : {});

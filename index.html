@@ -223,6 +223,12 @@
   .raid img.boss{width:100%;border-radius:14px;display:block;margin:6px 0}
   .raid .bossBox{position:relative;min-height:120px}.raid .bhp{position:absolute;left:8px;right:8px;top:8px;display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:12px;background:rgba(10,5,20,.72)}
   .raid .bbar{flex:1;height:22px;border-radius:7px;overflow:hidden;border:2px solid rgba(255,255,255,.35)}.raid .bbar i{display:block;height:100%;transition:width .6s}
+  .raid .rbAt{margin:4px 0;padding:6px 10px;border-radius:12px;background:rgba(255,61,90,.15);color:#ffb3c0;font-weight:800;font-size:13px;text-align:center}
+  .raid .rbMeus{margin-top:8px;padding:8px;border-radius:14px;border:1px solid var(--borda);opacity:.6}.raid .rbMeus.ativo{opacity:1;border-color:#ff9f43;box-shadow:0 0 14px rgba(255,159,67,.45)}
+  .raid .rbMeus .t{display:flex;justify-content:space-between;align-items:center;font-size:13px}.raid .rbMeus .t small{color:#ffd76a}
+  .raid .rhs{display:flex;gap:6px;margin-top:6px;overflow-x:auto}.raid .rh{flex:0 0 58px;text-align:center}.raid .rh img,.raid .rh span{width:58px;height:78px;object-fit:cover;border-radius:10px;display:grid;place-items:center;background:#2a1d4a;font-weight:900}
+  .raid .rbMeus.ativo .rh img{animation:rhPulse .9s ease-in-out infinite}@keyframes rhPulse{50%{transform:translateY(-3px);filter:brightness(1.25)}}
+  .raid .rh small{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .raid .bx{font-size:20px;color:#ffd76a;text-shadow:0 2px 0 #000;min-width:38px}.raid .bn{font-size:12px;color:#fff;text-shadow:0 1px 0 #000;white-space:nowrap}
   .raid .hp{height:14px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0}.raid .hp i{display:block;height:100%;background:linear-gradient(90deg,#ff3d5a,#ff9f43);transition:width .6s}
   .raid .rk{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}.raid .rk.eu{color:#ffd76a;font-weight:800}
@@ -503,6 +509,6 @@
   <button class="botao" id="btlColeta" style="margin:8px 14px;width:calc(100% - 28px)" disabled>🎁 Farm offline…</button>
   <div class="btl-nota">Batalha de verdade: a equipe em uso avança sozinha. A cada 15 fases vem um chefe. Fechou o jogo? O time continua farmando por até 12h.</div>
 </div>
-<script type="module" src="rpg.js?v=23"></script>
+<script type="module" src="rpg.js?v=24"></script>
 </body>
 </html>

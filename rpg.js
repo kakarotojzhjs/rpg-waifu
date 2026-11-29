@@ -1,4 +1,4 @@
-import { abrirBatalha } from "./batalha.js?v=23";
+import { abrirBatalha } from "./batalha.js?v=24";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -580,52 +580,80 @@ function venderPersonagem(p) {
 }
 
 // ---------- 🏆 Arena PvP (Fase 7) ----------
-// ---------- 🐉 Chefe Mundial (F11) ----------
-let raidTimer = null;
+// ---------- 🐉 Chefe Mundial (F11) — ao vivo ----------
+let raidTimer = null, raidVivo = null, raidD = null, raidOff = 0;
 const NOME_ERRO_RAID = { raid_fechada: "O chefe já foi embora.", sem_tentativas: "Você já usou suas 2 chances.", equipe_usada: "Essa equipe já lutou. Use outra.", sem_equipe: "Essa equipe está vazia." };
+const CB = ["#ff3d5a", "#ff9f43", "#ffd93d", "#6bcb77", "#00d2d3", "#4d96ff", "#9b6bff", "#ff5fa2"];
+const agoraSrv = () => Date.now() + raidOff;
+// vida que aparece = vida já descontada + parte dos ataques que ainda está "acontecendo"
+function raidCalc() {
+  const d = raidD, t = agoraSrv(); let hp = d.hp, herois = 0;
+  for (const a of d.ataques || []) {
+    const i = Date.parse(a.ini), f = Date.parse(a.fim); if (t >= f) continue;
+    const p = Math.max(0, Math.min(1, (t - i) / Math.max(1, f - i))); hp += Math.round(a.dano * (1 - p)); herois += a.n;
+  }
+  return { hp: Math.min(d.hp_max, hp), herois };
+}
+function pintarRaidVivo() {
+  const d = raidD; if (!d || !$("rbBar")) return;
+  const { hp, herois } = raidCalc();
+  const nb = Math.max(1, d.barras || 1), porBarra = d.hp_max / nb, resta = hp > 0 ? Math.ceil(hp / porBarra) : 0;
+  const noAtual = Math.round(hp - (resta - 1) * porBarra), wb = Math.max(0, Math.min(100, noAtual / porBarra * 100));
+  const cor = CB[(resta - 1 + 80) % CB.length], prox = resta > 1 ? CB[(resta - 2 + 80) % CB.length] : "#1a1030";
+  $("rbX").textContent = "x" + resta; $("rbN").textContent = `${fmt(Math.max(0, noAtual))}/${fmt(Math.round(porBarra))}`;
+  $("rbBar").style.background = prox; const i = $("rbBar").firstChild; i.style.width = wb + "%"; i.style.background = cor;
+  const furia = Math.round((d.forca_por_barra || 0) * (nb - resta) * 100);
+  $("rbTot").textContent = `❤️ ${fmt(hp)} / ${fmt(d.hp_max)} (${Math.round(hp / d.hp_max * 1000) / 10}%)` + (furia ? ` · 🔥 Fúria +${furia}% ataque` : "");
+  $("rbAt").textContent = `⚔️ ${fmt(herois)} heroína${herois === 1 ? "" : "s"} atacando agora · 👥 ${fmt(d.jogadores || 0)} jogador${d.jogadores === 1 ? "" : "es"}`;
+  const seg = Math.max(0, Math.round((Date.parse(d.fim) - agoraSrv()) / 1000));
+  $("rbTempo").textContent = `⏱ ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")}`;
+  const mf = d.meu_ataque_fim ? Date.parse(d.meu_ataque_fim) : 0, box = $("rbMeus");
+  if (box) box.classList.toggle("ativo", agoraSrv() < mf);
+  if ($("rbMeusTxt")) $("rbMeusTxt").textContent = agoraSrv() < mf ? `⚔️ Atacando… ${Math.ceil((mf - agoraSrv()) / 1000)}s` : "Sua equipe terminou o ataque";
+}
 async function carregarRaid() {
   clearTimeout(raidTimer);
   const el = $("raidBox"); if (!el) return;
   const [d, f] = await Promise.all([api("raid_estado"), api("formacoes").catch(() => ({ formacoes: [] }))]);
+  raidD = d; raidOff = d.agora ? Date.parse(d.agora) - Date.now() : 0;
   const rank = (d.ranking || []).map((x, i) => `<div class="rk ${x.eu ? "eu" : ""}"><span>${["🥇", "🥈", "🥉"][i] || `${i + 1}º`} ${esc(x.nome)}</span><b>${fmt(x.dano)}</b></div>`).join("");
   if (d.status === "ativo") {
-    const seg = Math.max(0, Math.round((new Date(d.fim) - new Date(d.agora)) / 1000));
-    const pct = Math.max(0, Math.round(d.hp / d.hp_max * 1000) / 10);
-    // barras de vida (ex.: x25): cada barra tem uma cor; ao acabar uma, aparece a próxima e o chefe fica mais forte
-    const nb = Math.max(1, d.barras || 1), porBarra = d.hp_max / nb, resta_b = d.hp > 0 ? Math.ceil(d.hp / porBarra) : 0;
-    const noAtual = Math.round(d.hp - (resta_b - 1) * porBarra), wb = Math.max(0, Math.min(100, noAtual / porBarra * 100));
-    const CB = ["#ff3d5a", "#ff9f43", "#ffd93d", "#6bcb77", "#00d2d3", "#4d96ff", "#9b6bff", "#ff5fa2"];
-    const corB = CB[(resta_b - 1 + CB.length * 9) % CB.length], corProx = resta_b > 1 ? CB[(resta_b - 2 + CB.length * 9) % CB.length] : "#1a1030";
-    const furia = Math.round((d.forca_por_barra || 0) * (nb - resta_b) * 100);
     const usados = d.slots_usados || [], resta = d.max_tentativas - d.tentativas;
     const eqs = (f.formacoes || []).filter((x) => x.equipe?.membros?.length);
     const bts = resta <= 0 ? `<p style="color:var(--sub)">Você usou suas ${d.max_tentativas} chances. Volte no próximo chefe!</p>`
       : eqs.map((x) => `<button class="botao" data-slot="${x.slot}" ${usados.includes(x.slot) ? "disabled" : ""}>⚔️ Atacar com ${esc(x.nome || "Equipe " + x.slot)}${usados.includes(x.slot) ? " (já lutou)" : ""}</button>`).join("") || `<p style="color:var(--sub)">Monte uma equipe na aba ⚔️ Equipe.</p>`;
-    el.innerHTML = `<h2>🐉 ${esc(d.nome)} <span class="ao-vivo">⏱ ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")}</span></h2>
+    const meus = (d.meus_herois || []).map((h) => `<div class="rh">${h.imagem_url ? `<img src="${esc(h.imagem_url)}" alt="">` : `<span>${esc((h.nome || "?")[0])}</span>`}<small>${esc(h.nome)}</small></div>`).join("");
+    el.innerHTML = `<h2>🐉 ${esc(d.nome)} <span class="ao-vivo" id="rbTempo"></span></h2>
+      <div class="rbAt" id="rbAt"></div>
       <div class="bossBox"><img class="boss" src="raid/${esc(d.slug)}.gif" alt="">
-        <div class="bhp"><b class="bx">x${resta_b}</b><div class="bbar" style="background:${corProx}"><i style="width:${wb}%;background:${corB}"></i></div><b class="bn">${fmt(noAtual)}/${fmt(Math.round(porBarra))}</b></div></div>
-      <small>❤️ Vida total ${fmt(d.hp)} / ${fmt(d.hp_max)} (${pct}%)${furia ? ` · 🔥 Fúria: +${furia}% de ataque` : ""}</small>
+        <div class="bhp"><b class="bx" id="rbX"></b><div class="bbar" id="rbBar"><i></i></div><b class="bn" id="rbN"></b></div></div>
+      <small id="rbTot"></small>
+      ${meus ? `<div class="rbMeus" id="rbMeus"><div class="t"><b>Suas heroínas</b> <small id="rbMeusTxt"></small></div><div class="rhs">${meus}</div></div>` : ""}
       <p style="margin:8px 0 0">Seu dano: <b>${fmt(d.meu_dano)}</b> · posição <b>${d.meu_dano ? d.minha_pos + "º" : "-"}</b> · chances: <b>${resta}/${d.max_tentativas}</b></p>
       <div class="bts">${bts}</div>
-      <p style="color:var(--sub);font-size:12px">Cada chance usa uma equipe diferente e dura até ela cair. Todos que derem dano ganham moedas e fragmentos; o top 3 ganha waifus para o álbum. Se o chefe cair, prêmio em dobro!</p>
+      <p style="color:var(--sub);font-size:12px">Cada chance usa uma equipe diferente. Todos que derem dano ganham moedas e fragmentos; o top 3 ganha waifus para o álbum. Se o chefe cair, prêmio em dobro!</p>
       ${rank ? `<h2 style="margin-top:10px">🏆 Ranking de dano</h2>${rank}` : ""}`;
     el.querySelectorAll("button[data-slot]").forEach((b) => b.onclick = async () => {
       el.querySelectorAll("button[data-slot]").forEach((x) => (x.disabled = true));
-      b.textContent = "⚔️ Lutando…";
+      b.textContent = "⚔️ Entrando na raid…";
       try { const r = await api("raid_atacar", { slot: Number(b.dataset.slot) });
-        toast(`💥 Você causou ${fmt(r.dano)} de dano!${r.derrotado ? " O chefe caiu! 🎉" : ""}`); tg?.HapticFeedback?.notificationOccurred?.("success"); }
+        toast(`💥 Sua equipe vai causar ${fmt(r.dano)} de dano!${r.derrotado ? " O chefe caiu! 🎉" : ""}`); tg?.HapticFeedback?.notificationOccurred?.("success"); }
       catch (e) { toast(NOME_ERRO_RAID[e.message] || "Não deu para atacar agora."); }
       carregarRaid().catch(() => {});
     });
-    raidTimer = setTimeout(() => { if (abaAtual === "abaArena") carregarRaid().catch(() => {}); }, 5000);
-  } else if (d.status === "encerrado" && d.resultado) {
-    const res = d.resultado;
-    const top = (res.top || []).map((t) => `<div class="rk"><span>${["🥇", "🥈", "🥉"][t.pos - 1]} ${esc(t.nome)}</span><b>${fmt(t.dano)}</b></div>`).join("");
-    el.innerHTML = `<h2>🐉 ${esc(res.nome || d.nome)} ${res.derrotado ? "foi derrotado! 🎉" : "fugiu…"}</h2>
-      <p style="color:var(--sub);font-size:13px">${fmt(res.participantes)} jogadores lutaram. Prêmios já entregues.${d.meu_dano ? ` Seu dano: <b>${fmt(d.meu_dano)}</b>.` : ""}</p>${top}
-      <p style="color:var(--sub);font-size:12px">O próximo chefe aparece num horário surpresa. O bot avisa no grupo!</p>`;
+    clearInterval(raidVivo); pintarRaidVivo(); raidVivo = setInterval(pintarRaidVivo, 250);
+    raidTimer = setTimeout(() => { if (abaAtual === "abaArena") carregarRaid().catch(() => {}); else clearInterval(raidVivo); }, 3000);
   } else {
-    el.innerHTML = `<h2>🐉 Chefe Mundial</h2><p style="color:var(--sub);font-size:13px">Um chefe gigante aparece 1 vez por dia em horário surpresa e fica 10 minutos. O bot avisa no grupo — corra para atacar!</p>`;
+    clearInterval(raidVivo);
+    if (d.status === "encerrado" && d.resultado) {
+      const res = d.resultado;
+      const top = (res.top || []).map((t) => `<div class="rk"><span>${["🥇", "🥈", "🥉"][t.pos - 1]} ${esc(t.nome)}</span><b>${fmt(t.dano)}</b></div>`).join("");
+      el.innerHTML = `<h2>🐉 ${esc(res.nome || d.nome)} ${res.derrotado ? "foi derrotado! 🎉" : "fugiu…"}</h2>
+        <p style="color:var(--sub);font-size:13px">${fmt(res.participantes)} jogadores lutaram. Prêmios já entregues.${d.meu_dano ? ` Seu dano: <b>${fmt(d.meu_dano)}</b>.` : ""}</p>${top}
+        <p style="color:var(--sub);font-size:12px">O próximo chefe aparece num horário surpresa. O bot avisa no grupo!</p>`;
+    } else {
+      el.innerHTML = `<h2>🐉 Chefe Mundial</h2><p style="color:var(--sub);font-size:13px">Um chefe gigante aparece 1 vez por dia em horário surpresa e fica 10 minutos. O bot avisa no grupo — corra para atacar!</p>`;
+    }
   }
 }
 

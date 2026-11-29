@@ -1,4 +1,4 @@
-import { abrirBatalha, abrirPvp } from "./batalha.js?v=26";
+import { abrirBatalha, abrirPvp } from "./batalha.js?v=27";
 // 🎴 Personagens e ⚔️ Equipe — tudo validado e calculado no servidor; aqui só mostramos.
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -793,5 +793,7 @@ $("admPvpReset").onclick = async () => {
 
 // Aberto pelo botão do aviso do chefe no grupo (startapp=raid)
 if (tg?.initDataUnsafe?.start_param === "raid") abrirAba("abaArena");
+{ const sp = String(tg?.initDataUnsafe?.start_param || ""), m = /^duelo_(\d+)$/.exec(sp);
+  if (m) abrirAba("abaArena").then(() => api("pvp_assistir", { duelo: Number(m[1]) }).then(abrirPvp).catch(() => toast("Esse duelo não está mais disponível."))); }
 // Aberto pelo aviso de venda no grupo (startapp=mercado)
 if (tg?.initDataUnsafe?.start_param === "mercado") abrirAba("abaLoja").then(() => setTimeout(() => $("mercLista")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600));

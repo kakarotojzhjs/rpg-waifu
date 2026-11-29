@@ -455,7 +455,7 @@ export async function abrirPvp(r) {
   const palco = $("palco");
   palco.querySelectorAll(".heroi,.mob,.num,.tiro,.impacto,.efeito,.epico,.tiro-img").forEach((x) => x.remove());
   cenario(1 + (Math.abs(Number(r.oponente?.user_id || 7)) % 40));
-  $("btlFase").textContent = `🏆 PvP · Você vs ${r.oponente?.nome || "Jogador"}`;
+  $("btlFase").textContent = r.nome_a ? `👀 Duelo · ${r.nome_a} vs ${r.nome_d}` : `🏆 PvP · Você vs ${r.oponente?.nome || "Jogador"}`;
   $("btlInfo").textContent = "Preparando a luta…";
   const [meus, deles] = await Promise.all([montarLado(r.meu_time, false), montarLado(r.time_oponente, true)]);
   const T = {};
@@ -469,6 +469,7 @@ export async function abrirPvp(r) {
   bp.remove();
   if (!rodando) return;
   if (pular) for (const e of r.eventos || []) for (const g of e.golpes || e.alvos || [e]) { const x = T[g.alvo]; if (x && g.hp != null) { setVida(x, g.hp); x.el.classList.toggle("caida", g.hp <= 0); } }
+  if (!r.resultado) { $("btlInfo").textContent = `🏆 ${r.venceu ? r.nome_a : r.nome_d} venceu o duelo!`; return; }
   const g = r.resultado;
   $("btlInfo").textContent = g.venceu ? `🏆 VITÓRIA! +${g.delta} pontos${g.moedas ? ` · +${g.moedas} 🪙` : ""}` : `💀 Derrota… ${g.delta} pontos`;
   tg?.HapticFeedback?.notificationOccurred?.(g.venceu ? "success" : "error");

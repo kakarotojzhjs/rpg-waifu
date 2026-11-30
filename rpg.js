@@ -20,7 +20,7 @@ const ERROS = {
   sem_oponente: "Nenhum oponente disponível agora. Tente mais tarde.", sem_permissao: "Só admins podem fazer isso.",
   valor_invalido: "Valor inválido.", jogador_nao_encontrado: "Jogador não encontrado.", nao_pode_si_mesmo: "Você não pode banir a si mesmo.",
   alvo_admin: "Não dá para banir outro admin.", config_invalida: "Regras inválidas: mantenha os mesmos campos e tipos.",
-  personagem_nao_encontrada: "Personagem não encontrada nesse anime.", muitos_pedidos: "Muitos cliques seguidos. Espere um pouco.", espere: "Calma! Espere uns segundos.", sem_equipe: "Monte uma equipe antes (aba Equipe).", esgotado: "Pacote esgotado hoje. Volta amanhã!", pacote_invalido: "Pacote inválido.", inventario_cheio: "Inventário cheio. Venda alguns itens.", qtd_invalida: "Quantidade inválida.",
+  personagem_nao_encontrada: "Personagem não encontrada nesse anime.", muitos_pedidos: "Muitos cliques seguidos. Espere um pouco.", espere: "Calma! Espere uns segundos.", sem_equipe: "Monte uma equipe antes (aba Equipe).", esgotado: "Pacote esgotado hoje. Volta amanhã!", pacote_invalido: "Pacote inválido.", inventario_cheio: "Inventário cheio. Venda alguns itens.", qtd_invalida: "Quantidade inválida.", sem_repetidas: "Você não tem essas repetidas (sempre fica 1 de cada).", oferta_indisponivel: "Essa oferta já saiu da loja.", limite_anuncios: "Você já tem 20 anúncios ativos.",
 };
 const SLOTS = { arma: { ic: "🗡️", nome: "Arma" }, armadura: { ic: "🛡️", nome: "Armadura" }, acessorio: { ic: "💍", nome: "Acessório" } };
 const estrelas = (n, max = 5) => "★".repeat(n) + "☆".repeat(Math.max(0, max - n));
@@ -814,3 +814,127 @@ if (tg?.initDataUnsafe?.start_param === "raid") abrirAba("abaArena");
   if (m) abrirAba("abaArena").then(() => api("pvp_assistir", { duelo: Number(m[1]) }).then(abrirPvp).catch(() => toast("Esse duelo não está mais disponível."))); }
 // Aberto pelo aviso de venda no grupo (startapp=mercado)
 if (tg?.initDataUnsafe?.start_param === "mercado") abrirAba("abaLoja").then(() => setTimeout(() => $("mercLista")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600));
+
+// ---------- 🛍️ Venda de waifus do álbum: loja especial, venda rápida e anúncios ----------
+let wl = null, wr = null, lojaSub = "geral";
+const tempoRest = (iso) => { const m = Math.max(0, Math.round((new Date(iso) - Date.now()) / 6e4)); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m}min`; };
+const wFoto = (img, r) => img ? `<img class="wfoto" src="${esc(img)}" alt="" loading="lazy" style="border:2px solid ${r.c}">` : `<div class="wfoto" style="border:2px solid ${r.c}">${r.e}</div>`;
+async function abrirLojaSub(sub) {
+  lojaSub = sub;
+  document.querySelectorAll("#lojaMenu button").forEach((b) => b.classList.toggle("on", b.dataset.lm === sub));
+  for (const [k, id] of [["geral", "lmGeral"], ["especial", "lmEspecial"], ["rapida", "lmRapida"], ["vender", "lmVender"]]) $(id).classList.toggle("esconder", k !== sub);
+  try {
+    if (sub === "especial") { wl = await api("wl_listar"); renderEspecial(); }
+    else if (sub === "rapida" || sub === "vender") { [wr, wl] = await Promise.all([api("wl_repetidas"), api("wl_listar")]); sub === "rapida" ? renderRapida() : renderVender(); }
+    $("lojaSaldo").textContent = (wl || wr) ? `💰 Seu saldo: ${fmt((wl || wr).saldo)} NekoCoins` : "";
+  } catch (e) { toast("Não deu para carregar agora."); }
+}
+document.querySelectorAll("#lojaMenu button").forEach((b) => b.onclick = () => abrirLojaSub(b.dataset.lm));
+
+function renderEspecial() {
+  const of = wl.ofertas, selA = $("wlAnime"), selR = $("wlRar"), keepA = selA.value, keepR = selR.value;
+  selA.innerHTML = `<option value="">Todos os álbuns</option>` + [...new Set(of.map((o) => o.anime))].sort().map((a) => `<option value="${esc(a)}">${esc(nomeAnime(a))}</option>`).join("");
+  selR.innerHTML = `<option value="">Todas raridades</option>` + Object.keys(RAR_BOT).map((k) => `<option value="${k}">${RAR_BOT[k].e} ${esc(RAR_BOT[k].n)}</option>`).join("");
+  selA.value = keepA; selR.value = keepR; if (selA.value !== keepA) selA.value = "";
+  selA.onchange = selR.onchange = $("wlOrdem").onchange = pintarEspecial;
+  pintarEspecial();
+}
+function pintarEspecial() {
+  const fa = $("wlAnime").value, fr = $("wlRar").value, ord = $("wlOrdem").value;
+  let l = wl.ofertas.filter((o) => (!fa || o.anime === fa) && (!fr || o.raridade === fr) && (ord !== "meus" || o.meu));
+  if (ord === "barato") l = [...l].sort((a, b) => a.preco - b.preco); else if (ord === "caro") l = [...l].sort((a, b) => b.preco - a.preco);
+  $("wlLista").innerHTML = l.length ? l.map((o) => {
+    const r = rb(o.raridade);
+    const bt = o.meu ? `<button class="botao sec" data-wc="${o.id}">Cancelar</button>` : `<button class="botao" data-wb="${o.id}">🪙 ${fmt(o.preco)}</button>`;
+    return `<div class="oferta" id="of${o.id}" style="border-left:4px solid ${r.c}">${wFoto(o.img, r)}<div style="flex:1;min-width:0"><b>${esc(o.nome)}</b>
+      <small style="display:block;color:var(--sub)">${r.e} ${esc(r.n)} · nº ${o.carta} · ${esc(nomeAnime(o.anime))}</small>
+      <small style="display:block;color:var(--sub)">x${o.qtd} · 👤 ${esc(o.vendedor)} · ⏳ ${tempoRest(o.expira_em)}${o.tenho ? " · ✅ você já tem" : " · 🆕 nova p/ você"}${o.meu ? ` · 🪙 ${fmt(o.preco)}` : ""}</small></div>${bt}</div>`;
+  }).join("") : `<div class="vazio">${ord === "meus" ? "Você não tem anúncios." : "Nenhuma waifu à venda com esse filtro."}</div>`;
+  document.querySelectorAll("#wlLista [data-wb]").forEach((b) => b.onclick = () => comprarWaifu(Number(b.dataset.wb)));
+  document.querySelectorAll("#wlLista [data-wc]").forEach((b) => b.onclick = () => cancelarWaifu(Number(b.dataset.wc)));
+}
+async function comprarWaifu(id) {
+  const o = wl.ofertas.find((x) => x.id === id); if (!o) return;
+  if (!confirm(`Comprar 1x ${o.nome} (${rb(o.raridade).n}) por 🪙 ${fmt(o.preco)}?`)) return;
+  try { const r = await api("wl_comprar", { anuncio: id, wqtd: 1 }); toast(`🎉 ${r.nome} agora é sua!${r.nova ? " (nova no álbum)" : ""}`); tg?.HapticFeedback?.notificationOccurred?.("success"); }
+  catch (e) { toast(erroMsg(e)); }
+  await abrirLojaSub("especial");
+}
+async function cancelarWaifu(id) {
+  if (!confirm("Cancelar o anúncio? As waifus voltam para você.")) return;
+  try { await api("wl_cancelar", { anuncio: id }); toast("Anúncio cancelado. As waifus voltaram."); } catch (e) { toast(erroMsg(e)); }
+  await abrirLojaSub(lojaSub);
+}
+
+function renderRapida() {
+  const l = wr.lista, sel = $("wrAnime")?.value || "";
+  const animes = [...new Set(l.map((c) => c.anime))].sort();
+  $("wrCard").innerHTML = `<h2>⚡ Venda rápida <span class="ao-vivo">o bot compra na hora</span></h2>
+    <div class="bonus">${Object.entries(wr.precos).map(([k, v]) => `<span>${rb(k).e} ${v}</span>`).join("")}</div>
+    <p style="color:var(--sub);font-size:13px;margin:8px 0">Só repetidas: você sempre fica com 1 de cada. Para ganhar mais, anuncie em 💸 Vender p/ jogadores.</p>
+    ${l.length ? `<div class="filtros"><select id="wrAnime"><option value="">Todos os álbuns</option>${animes.map((a) => `<option value="${esc(a)}">${esc(nomeAnime(a))}</option>`).join("")}</select></div>
+    <button class="botao" id="wrTudo" style="margin:10px 0"></button><div class="itens" id="wrLista"></div>` : `<div class="vazio">Você não tem repetidas.</div>`}`;
+  if (!l.length) return;
+  $("wrAnime").value = animes.includes(sel) ? sel : "";
+  $("wrAnime").onchange = pintarRapida; pintarRapida();
+}
+function pintarRapida() {
+  const a = $("wrAnime").value, l = wr.lista.filter((c) => !a || c.anime === a);
+  const tot = l.reduce((t, c) => t + c.extra * c.preco_rapido, 0), qt = l.reduce((t, c) => t + c.extra, 0);
+  $("wrTudo").textContent = `⚡ Vender ${qt} repetida(s) por 🪙 ${fmt(tot)}`;
+  $("wrTudo").onclick = () => venderRapido(a || null, null, qt, tot);
+  $("wrLista").innerHTML = l.map((c) => { const r = rb(c.raridade);
+    return `<div class="oferta" style="border-left:4px solid ${r.c}">${wFoto(c.img, r)}<div style="flex:1;min-width:0"><b>${esc(c.nome)}</b>
+      <small style="display:block;color:var(--sub)">${r.e} nº ${c.carta} · ${esc(nomeAnime(c.anime))} · ${c.extra} repetida(s)</small></div>
+      <button class="botao" data-wk="${esc(c.anime)}|${c.carta}">🪙 ${fmt(c.extra * c.preco_rapido)}</button></div>`; }).join("");
+  document.querySelectorAll("#wrLista [data-wk]").forEach((b) => b.onclick = () => { const [an, ca] = b.dataset.wk.split("|"); const c = wr.lista.find((x) => x.anime === an && x.carta == ca); venderRapido(an, Number(ca), c.extra, c.extra * c.preco_rapido); });
+}
+async function venderRapido(anime, carta, qt, tot) {
+  if (!qt || !confirm(`Vender ${qt} repetida(s) por 🪙 ${fmt(tot)}? Você fica com 1 de cada.`)) return;
+  try { const r = await api("wl_rapida", { anime, carta }); toast(`⚡ Vendeu ${r.qtd} por 🪙 ${fmt(r.total)}!`); tg?.HapticFeedback?.notificationOccurred?.("success"); }
+  catch (e) { toast(erroMsg(e)); }
+  await abrirLojaSub("rapida");
+}
+
+function renderVender() {
+  const l = wr.lista, meus = wl.ofertas.filter((o) => o.meu);
+  $("wvCard").innerHTML = `<h2>💸 Vender para jogadores <span class="ao-vivo">${wr.meus_anuncios}/${wr.max_anuncios} anúncios</span></h2>
+    <p style="color:var(--sub);font-size:13px;margin:0 0 8px">Você escolhe o preço. Só repetidas (fica 1 de cada). O anúncio dura ${wr.horas}h na 🛍️ Loja especial e aparece no grupo. Se ninguém comprar, volta para você.</p>
+    <div class="itens" id="wvLista">${l.length ? l.map((c) => { const r = rb(c.raridade);
+      return `<div class="oferta" style="border-left:4px solid ${r.c}">${wFoto(c.img, r)}<div style="flex:1;min-width:0"><b>${esc(c.nome)}</b>
+        <small style="display:block;color:var(--sub)">${r.e} nº ${c.carta} · ${esc(nomeAnime(c.anime))} · ${c.extra} repetida(s)</small></div>
+        <button class="botao" data-wa="${esc(c.anime)}|${c.carta}">💸 Anunciar</button></div>`; }).join("") : `<div class="vazio">Você não tem repetidas para vender.</div>`}</div>
+    ${meus.length ? `<h2 style="margin-top:14px">📌 Meus anúncios</h2><div class="itens">${meus.map((o) => { const r = rb(o.raridade);
+      return `<div class="oferta" style="border-left:4px solid ${r.c}">${wFoto(o.img, r)}<div style="flex:1;min-width:0"><b>${esc(o.nome)}</b> x${o.qtd}
+        <small style="display:block;color:var(--sub)">🪙 ${fmt(o.preco)} cada · ⏳ ${tempoRest(o.expira_em)}</small></div><button class="botao sec" data-wc="${o.id}">Cancelar</button></div>`; }).join("")}</div>` : ""}`;
+  document.querySelectorAll("#wvCard [data-wa]").forEach((b) => b.onclick = () => { const [an, ca] = b.dataset.wa.split("|"); anunciarWaifu(wr.lista.find((x) => x.anime === an && x.carta == ca)); });
+  document.querySelectorAll("#wvCard [data-wc]").forEach((b) => b.onclick = () => cancelarWaifu(Number(b.dataset.wc)));
+}
+function anunciarWaifu(c) {
+  const r = rb(c.raridade);
+  folha(`<h2>💸 Anunciar ${esc(c.nome)}</h2>
+    <div class="oferta" style="border-left:4px solid ${r.c};margin-bottom:10px">${wFoto(c.img, r)}<div><b>${r.e} ${esc(r.n)}</b><small style="display:block;color:var(--sub)">nº ${c.carta} · você tem ${c.extra} repetida(s)</small></div></div>
+    <label style="display:block;margin:6px 0 4px;font-weight:800">Quantas?</label>
+    <input id="wvQtd" type="number" min="1" max="${c.extra}" value="1" inputmode="numeric" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:inherit;font-size:16px">
+    <label style="display:block;margin:10px 0 4px;font-weight:800">Preço de cada (NekoCoins)</label>
+    <input id="wvPreco" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex.: 500" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:inherit;font-size:16px">
+    <div class="aviso" style="margin-top:10px">Fica ${wr.horas}h na loja. Sem compra, volta para você. Venda rápida paga só 🪙 ${c.preco_rapido}.</div>
+    <button class="botao" id="wvOk" style="margin-top:10px">Anunciar</button><button class="botao sec" id="wvVolta" style="margin-top:8px">Voltar</button>`);
+  $("wvVolta").onclick = fechar;
+  $("wvOk").onclick = async () => {
+    const q = Math.floor(Number($("wvQtd").value) || 0), p = Math.floor(Number($("wvPreco").value) || 0);
+    if (q < 1 || q > c.extra) return toast(`Quantidade de 1 a ${c.extra}.`);
+    if (p < 1) return toast("Digite o preço.");
+    if (!confirm(`Anunciar ${q}x ${c.nome} por 🪙 ${fmt(p)} cada?`)) return;
+    $("wvOk").disabled = true;
+    try { await api("wl_anunciar", { anime: c.anime, carta: c.carta, wqtd: q, wpreco: p }); toast("💸 Anunciada! O aviso vai pro grupo."); fechar(); await abrirLojaSub("vender"); }
+    catch (e) { toast(erroMsg(e)); $("wvOk").disabled = false; }
+  };
+}
+
+// Atalhos vindos dos botões do bot: startapp=perfil|saldo|album|repetidas|pacotes|loja|wloja|vender|rapida|rank
+{ const sp = String(tg?.initDataUnsafe?.start_param || "");
+  const alvo = { perfil: ["abaPerfil"], saldo: ["abaPerfil"], album: ["abaAlbum"], repetidas: ["abaAlbum"], pacotes: ["abaLoja", "geral"], loja: ["abaLoja", "especial"],
+    wloja: ["abaLoja", "especial"], vender: ["abaLoja", "vender"], rapida: ["abaLoja", "rapida"], rank: ["abaArena"] }[sp.replace(/_\d+$/, "")];
+  if (alvo) abrirAba(alvo[0]).then(() => alvo[1] && abrirLojaSub(alvo[1])).then(() => { const m = /^wloja_(\d+)$/.exec(sp);
+    if (m) setTimeout(() => { const el = $("of" + m[1]); el?.scrollIntoView({ behavior: "smooth", block: "center" }); if (el) el.style.outline = "2px solid var(--ouro)"; }, 500); }); }

@@ -56,6 +56,10 @@
          background:linear-gradient(135deg,var(--roxo),var(--rosa));cursor:pointer}
   /* ---------- Navegação ---------- */
   body{padding-bottom:calc(86px + var(--safe-bot))}
+  .lmAbas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .lmAbas button{border:1px solid var(--borda);background:var(--card);color:var(--txt);border-radius:12px;padding:10px 6px;font-weight:800;font-size:13px}
+  .lmAbas button.on{background:linear-gradient(135deg,rgba(155,107,255,.35),rgba(255,95,162,.25));border-color:var(--roxo,#9b6bff)}
+  .wfoto{width:56px;height:56px;border-radius:12px;object-fit:cover;background:#222;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px}
   .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;gap:6px;padding:8px 10px calc(8px + var(--safe-bot));
        background:rgba(15,12,29,.92);backdrop-filter:blur(10px);border-top:1px solid var(--borda)}
   .nav button{flex:1;max-width:170px;border:0;border-radius:14px;padding:9px 4px;background:transparent;color:var(--sub);font-weight:800;font-size:12px;
@@ -359,6 +363,18 @@
    </div>
 
    <div id="abaLoja" class="aba esconder">
+    <section class="card"><div class="lmAbas" id="lojaMenu">
+      <button data-lm="geral" class="on">🏪 Loja</button><button data-lm="especial">🛍️ Loja especial</button>
+      <button data-lm="rapida">⚡ Venda rápida</button><button data-lm="vender">💸 Vender p/ jogadores</button></div>
+      <small id="lojaSaldo" style="display:block;margin-top:8px;color:var(--sub)"></small></section>
+    <div id="lmEspecial" class="esconder">
+     <section class="card"><h2>🛍️ Loja especial <span class="ao-vivo">anúncios ficam 12h</span></h2>
+      <div class="filtros"><select id="wlAnime"></select><select id="wlRar"></select><select id="wlOrdem"><option value="novos">Mais novos</option><option value="barato">Mais baratos</option><option value="caro">Mais caros</option><option value="meus">Meus anúncios</option></select></div>
+      <div class="itens" id="wlLista" style="margin-top:8px"></div></section>
+    </div>
+    <div id="lmRapida" class="esconder"><section class="card" id="wrCard"></section></div>
+    <div id="lmVender" class="esconder"><section class="card" id="wvCard"></section></div>
+    <div id="lmGeral">
     <section class="card"><h2>🛒 Mercado de jogadores <span class="ao-vivo">anúncios ficam 12h</span></h2>
       <div class="filtros"><select id="mercFiltro"><option value="">Todos os anúncios</option><option value="meus">Meus anúncios</option></select></div>
       <div class="itens" id="mercLista" style="margin-top:8px"></div>
@@ -367,6 +383,7 @@
     <section class="card"><h2>📦 Pacotes de waifus <span class="ao-vivo">estoque igual ao do bot</span></h2><div class="itens" id="lojaPacotes"></div></section>
     <section class="card"><h2>🎁 Baús de equipamento</h2><div class="itens" id="lojaBaus"></div></section>
     <section class="card"><h2>🧩 Fragmentos do dia <span class="ao-vivo" id="lojaDia"></span></h2><div class="itens" id="lojaFrag"></div></section>
+    </div>
    </div>
 
    <div id="abaEquipe" class="aba esconder">
@@ -527,6 +544,6 @@
   <button class="botao" id="btlColeta" style="margin:8px 14px;width:calc(100% - 28px)" disabled>🎁 Farm offline…</button>
   <div class="btl-nota">Batalha de verdade: a equipe em uso avança sozinha. A cada 15 fases vem um chefe. Fechou o jogo? O time continua farmando por até 12h.</div>
 </div>
-<script type="module" src="rpg.js?v=29"></script>
+<script type="module" src="rpg.js?v=30"></script>
 </body>
 </html>
